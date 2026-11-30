@@ -8,9 +8,14 @@ enum TestSupport {
     /// expiry in `Calendar.current`, so test dates must use the same zone. A fixed zone would put
     /// "midnight on the 23rd" on the 22nd on a device set to a time zone west of it.
     static func date(_ year: Int, _ month: Int, _ day: Int, hour: Int = 0, minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+    }
+
+    /// The Gregorian calendar in the device's own time zone, matching `date(_:_:_:)`.
+    static var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
-        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+        return calendar
     }
 
     @MainActor

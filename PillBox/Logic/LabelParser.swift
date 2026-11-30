@@ -14,6 +14,8 @@ struct ParsedLabel: Equatable {
     var minHoursApart: Int = 0
     var dayParts: [DayPart] = []
     var weekdays: [Int] = []
+    /// The directions say once a week but don't name the day, so the person has to pick it.
+    var weeklyDayMissing = false
     var instructions: [String] = []
     var expiration: Date?
     var fillDate: Date?
@@ -193,7 +195,7 @@ enum LabelParser {
             r.timesPerDay = 1
             let days = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"]
             if let i = days.firstIndex(where: { dir.contains($0) }) { r.weekdays = [i + 1] }
-            else { r.weekdays = [Calendar.current.component(.weekday, from: Date())] }
+            else { r.weekdays = []; r.weeklyDayMissing = true }
             r.found.insert("frequency")
         } else if dir.range(of: #"\b(ONCE|DAILY|EVERY DAY|EACH DAY|QD|EVERY MORNING|EVERY NIGHT|NIGHTLY|AT BEDTIME)\b"#, options: .regularExpression) != nil {
             r.timesPerDay = max(1, r.dayParts.count); r.found.insert("frequency")
@@ -537,7 +539,11 @@ enum LabelParser {
             return cal.date(byAdding: .day, value: -1, to: first)
         }
         guard day <= 31 else { return nil }
-        return Calendar(identifier: .gregorian).date(from: c)
+        // Calendar quietly turns February 31 into March 3, so check the day really exists in that month.
+        let cal = Calendar(identifier: .gregorian)
+        guard let date = cal.date(from: c),
+              cal.component(.month, from: date) == month, cal.component(.day, from: date) == day else { return nil }
+        return date
     }
 
     // MARK: - Helpers

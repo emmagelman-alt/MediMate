@@ -47,7 +47,8 @@ struct MedDraft {
         intervalHours = p.intervalHours > 0 ? p.intervalHours : 8
         minHoursApart = p.minHoursApart
         dayParts = Set(p.dayParts.isEmpty ? [.morning] : p.dayParts)
-        everyDay = p.weekdays.isEmpty
+        // A weekly label with no day named isn't every day: it waits for the person to pick the day.
+        everyDay = p.weekdays.isEmpty && !p.weeklyDayMissing
         weekdays = Set(p.weekdays)
         instructions = p.instructions.joined(separator: " · ")
         hasExpiration = p.expiration != nil
@@ -126,6 +127,34 @@ struct MedDraft {
         let m = Medication(name: name, strength: strength)
         apply(to: m)
         return Scheduler.times(for: m)
+    }
+}
+
+extension MedDraft {
+    /// Set to some days of the week, but no day picked yet. Can't be saved like this: no days would mean
+    /// every day.
+    var needsWeekday: Bool { frequency != .asNeeded && !everyDay && weekdays.isEmpty }
+}
+
+/// The seven days of the week as round toggles. Calendar weekdays: 1 = Sunday.
+struct WeekdayPicker: View {
+    @Binding var selection: Set<Int>
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(1...7, id: \.self) { d in
+                let on = selection.contains(d)
+                Button(Calendar.current.veryShortWeekdaySymbols[d - 1]) {
+                    if on { selection.remove(d) } else { selection.insert(d) }
+                }
+                .frame(width: 36, height: 36)
+                .foregroundStyle(on ? .white : .primary)
+                .background(on ? Color.accentColor : Color(.tertiarySystemFill), in: Circle())
+                .buttonStyle(.plain)
+                .accessibilityLabel(Calendar.current.weekdaySymbols[d - 1])
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
     }
 }
 
@@ -216,7 +245,7 @@ struct MedicationFormView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { finish() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save", action: save).fontWeight(.semibold).disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Save", action: save).fontWeight(.semibold).disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty || draft.needsWeekday)
             }
         }
     }
@@ -287,6 +316,11 @@ struct MedicationFormView: View {
                     .padding(.vertical, 4)
                     Stepper(draft.minHoursApart == 0 ? "No minimum gap" : "Keep \(draft.minHoursApart) hours apart",
                             value: $draft.minHoursApart, in: 0...24)
+                    if Scheduler.gapTooShort(draft.previewTimes, hours: draft.minHoursApart) {
+                        Label("Some of these times are less than \(draft.minHoursApart) hours apart, because that many doses don't fit in one day that far apart. Check the directions with your pharmacist.",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote).foregroundStyle(.orange)
+                    }
                 }
                 Toggle("Set exact times", isOn: $draft.useExactTimes.animation())
                 if draft.useExactTimes {
@@ -305,18 +339,7 @@ struct MedicationFormView: View {
             if draft.frequency != .asNeeded {
                 Toggle("Every day", isOn: $draft.everyDay)
                 if !draft.everyDay {
-                    HStack(spacing: 6) {
-                        ForEach(1...7, id: \.self) { d in
-                            let on = draft.weekdays.contains(d)
-                            Button(Calendar.current.veryShortWeekdaySymbols[d - 1]) {
-                                if on { draft.weekdays.remove(d) } else { draft.weekdays.insert(d) }
-                            }
-                            .frame(width: 36, height: 36)
-                            .foregroundStyle(on ? .white : .primary)
-                            .background(on ? Color.accentColor : Color(.tertiarySystemFill), in: Circle())
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    WeekdayPicker(selection: $draft.weekdays)
                 }
             }
         } header: {
@@ -367,6 +390,10 @@ struct MedicationFormView: View {
             if let match = existingMatch, addToExisting {
                 med = match
             } else {
+                guard Subscription.shared.canAddMedication(medicationCount: meds.count) else {
+                    AppRouter.shared.saveError = "You have \(Subscription.freeMedicationLimit) medicines, the most MEDI includes for free. Get MEDI Unlimited in Settings to add more."
+                    return
+                }
                 med = Medication(name: draft.name, strength: draft.strength)
                 med.colorIndex = meds.count
                 draft.apply(to: med)
@@ -396,7 +423,8 @@ struct MedicationFormView: View {
                 }
             }
         }
-        try? context.save()
+        // If saving fails the form stays open with everything still filled in, so the person can try again.
+        guard context.saveOrReport("MEDI couldn't save this medicine. Your changes are still here, so try again.") else { return }
         Task { await ReminderService.shared.rescheduleAll(context: context) }
         finish()
     }

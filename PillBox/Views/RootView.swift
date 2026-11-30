@@ -18,8 +18,16 @@ struct RootView: View {
     }
 
     var body: some View {
+        if AppModel.storeError != nil {
+            StoreErrorView()
+        } else {
+            mainScreens
+        }
+    }
+
+    private var mainScreens: some View {
         @Bindable var router = router
-        Group {
+        return Group {
             if showWelcome {
                 WelcomeView {
                     withAnimation(.easeInOut(duration: 0.35)) { welcomePending = false }
@@ -50,6 +58,7 @@ struct RootView: View {
         }
         .sheet(isPresented: $router.showSettings) { SettingsView() }
         .sheet(isPresented: $router.showAlerts) { AlertsView() }
+        .reportsSaveErrors()
         .task {
             SavedDataFixes.run(context: context)
             // On first launch, ask for alarm and notification permission after START, not over the welcome screen.
@@ -100,7 +109,21 @@ struct RootView: View {
             }
             UserDefaults.standard.removeObject(forKey: AppRouter.awaitingKey)
         }
-        let due = Scheduler.slots(on: Date(), meds: meds).first { Scheduler.status(of: $0, logs: logs) == .due }
+        let due = Scheduler.slots(on: Date(), meds: meds).first {
+            !router.closedForNow.contains($0.key) && Scheduler.status(of: $0, logs: logs) == .due
+        }
         if let due { router.openTakeScreen(slotKey: due.key) }
+    }
+}
+
+/// Shown instead of the app when the saved medicines can't be opened. Nothing is changed on disk and the
+/// alarms already set keep ringing, so updating or restarting can still recover everything.
+struct StoreErrorView: View {
+    var body: some View {
+        ContentUnavailableView {
+            Label("MEDI can't open your medicines", systemImage: "exclamationmark.triangle.fill")
+        } description: {
+            Text("Your saved medicines are still on this iPhone, and alarms that were already set keep ringing. Restart your iPhone and open MEDI again. If this keeps happening, check the App Store for an update to MEDI.")
+        }
     }
 }

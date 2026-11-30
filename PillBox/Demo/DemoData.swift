@@ -11,16 +11,16 @@ enum DemoData {
         try? context.delete(model: Bottle.self)
         try? context.delete(model: Medication.self)
         try? context.delete(model: Prescriber.self)
-        try? context.save()
+        context.saveOrReport(nil)
         UserDefaults.standard.removeObject(forKey: "snoozes")
-        UserDefaults.standard.removeObject(forKey: HealthProfile.key)
+        HealthProfileStore.shared.erase()
     }
 
     static func seed(into context: ModelContext) {
         wipe(context)
         UserDefaults.standard.set("Jordan Rivera", forKey: "patientName")
         typealias Item = HealthProfile.Item
-        HealthProfile(
+        HealthProfileStore.shared.save(HealthProfile(
             birthDate: Calendar.current.date(from: DateComponents(year: 1948, month: 3, day: 4)),
             insurancePlan: "Medicare",
             insuranceDetail: "Part A and Part B",
@@ -28,7 +28,7 @@ enum DemoData {
             conditions: [Item(title: "Type 2 diabetes"), Item(title: "High cholesterol"), Item(title: "High blood pressure")],
             allergies: [Item(title: "Sulfa drugs", detail: "Rash and swelling")],
             pastMeds: [Item(title: "Simvastatin 20 mg", detail: "Stopped 2024")]
-        ).save()
+        ))
         let today = Calendar.current.startOfDay(for: Date())
         func day(_ offset: Int) -> Date { Calendar.current.date(byAdding: .day, value: offset, to: today)! }
 
@@ -113,7 +113,7 @@ enum DemoData {
         context.insert(vitaminD)
         bottle(vitaminD, asset: "label-vitamind", rx: "6012255", exp: day(480), qty: 120, left: 74, refills: 3)
 
-        try? context.save()
+        context.saveOrReport(nil)
 
         // History: every dose up to now was taken, except one missed dose three nights ago.
         let meds = [lisinopril, metformin, amoxicillin, atorvastatin, vitaminD]
@@ -125,7 +125,7 @@ enum DemoData {
                                        takenAt: slot.date.addingTimeInterval(Double.random(in: 60...900))))
             }
         }
-        try? context.save()
+        context.saveOrReport(nil)
     }
 }
 

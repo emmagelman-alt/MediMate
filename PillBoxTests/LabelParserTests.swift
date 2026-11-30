@@ -44,8 +44,6 @@ final class LabelParserTests: XCTestCase {
     }
 
     func testWeeklyDirectionsWithoutWeekdayDoNotInventTheScanDay() {
-        knownIssue(7, "the parser currently substitutes the device's current weekday")
-
         let parsed = LabelParser.parse(lines: [
             "METHOTREXATE 10 MG TABLET",
             "TAKE ONE TABLET BY MOUTH ONCE WEEKLY",
@@ -56,8 +54,6 @@ final class LabelParserTests: XCTestCase {
     }
 
     func testInvalidCalendarExpirationDateIsRejected() {
-        knownIssue(8, "Foundation currently normalizes invalid dates such as February 31")
-
         let parsed = LabelParser.parse(lines: [
             "LISINOPRIL 10 MG TABLET",
             "TAKE ONE TABLET BY MOUTH DAILY",
@@ -80,5 +76,32 @@ final class LabelParserTests: XCTestCase {
         XCTAssertEqual(components.year, 2028)
         XCTAssertEqual(components.month, 2)
         XCTAssertEqual(components.day, 29)
+    }
+
+    func testWeeklyLabelWithoutWeekdayWaitsForTheDayInsteadOfBecomingDaily() {
+        let parsed = LabelParser.parse(lines: [
+            "METHOTREXATE 10 MG TABLET",
+            "TAKE ONE TABLET BY MOUTH ONCE WEEKLY",
+            "EXP: 12/03/2027"
+        ], today: TestSupport.date(2026, 11, 23))
+        var draft = MedDraft(parsed: parsed)
+
+        XCTAssertTrue(parsed.weeklyDayMissing)
+        XCTAssertFalse(draft.everyDay, "A weekly medicine must never be saved as every day")
+        XCTAssertTrue(draft.needsWeekday)
+        draft.weekdays = [2]
+        XCTAssertFalse(draft.needsWeekday)
+    }
+
+    func testRealCalendarDatesStillParse() throws {
+        let parsed = LabelParser.parse(lines: [
+            "LISINOPRIL 10 MG TABLET",
+            "TAKE ONE TABLET BY MOUTH DAILY",
+            "EXP: 02/29/2028"
+        ], today: TestSupport.date(2026, 11, 23))
+        let expiration = try XCTUnwrap(parsed.expiration)
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: expiration)
+
+        XCTAssertEqual([parts.year, parts.month, parts.day], [2028, 2, 29])
     }
 }

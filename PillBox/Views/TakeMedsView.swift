@@ -67,7 +67,7 @@ struct TakeMedsView: View {
                     .buttonBorderShape(.roundedRectangle(radius: 20))
 
                     Button { showSnooze = true } label: {
-                        Label("Snooze", systemImage: "zzz")
+                        Label(SnoozeStore.canSnooze(slot) ? "Snooze" : "Not now", systemImage: "zzz")
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 48)
                     }
@@ -84,6 +84,7 @@ struct TakeMedsView: View {
             }
         }
         .interactiveDismissDisabled()
+        .reportsSaveErrors()
         .sensoryFeedback(.success, trigger: confirmed)
         .sheet(isPresented: $showSnooze) { SnoozeSheet(slot: slot) }
         .onAppear {
@@ -92,8 +93,9 @@ struct TakeMedsView: View {
     }
 
     private func confirm() {
+        guard DoseActions.markTaken(slotKey: slot.key, context: context) else { return }
         confirmed = true
-        DoseActions.markTaken(slotKey: slot.key, context: context)
+        Task { await ReminderService.shared.rescheduleAll(context: context) }
     }
 }
 
@@ -101,6 +103,7 @@ struct TakeMedsView: View {
 struct SnoozeSheet: View {
     let slot: DoseSlot
     @Environment(\.modelContext) private var context
+    @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
     @State private var custom = Date().addingTimeInterval(20 * 60)
 
@@ -132,9 +135,21 @@ struct SnoozeSheet: View {
                             .font(.body.weight(.semibold))
                     }
                 }
+                if options.latest <= earliest {
+                    // The part of the day is over. Snoozing would run into the next part's meds, but the
+                    // person mustn't be stuck on this screen either, or they'd confirm a dose they didn't take.
+                    Section {
+                        Button("Close for now") { router.closeForNow(slotKey: slot.key) }
+                            .font(.body.weight(.semibold))
+                    } footer: {
+                        Text("The \(slot.dayPart.title.lowercased()) is over, so these meds can't be snoozed into the next part of the day. Backup reminders keep coming for a little while. If you're not sure whether to take a late dose, ask your pharmacist.")
+                    }
+                }
                 Section {
                     Label {
-                        Text("\(slot.dayPart.title) meds can be snoozed until \(options.latest.formatted(date: .omitted, time: .shortened)) today at the latest. The reminder can't be turned off until you take them.")
+                        Text(options.latest > earliest
+                             ? "\(slot.dayPart.title) meds can be snoozed until \(options.latest.formatted(date: .omitted, time: .shortened)) today at the latest. The reminder can't be turned off until you take them."
+                             : "This dose stays on your pill box as not taken.")
                     } icon: {
                         Image(systemName: "lock.fill").foregroundStyle(.secondary)
                     }

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSAlarmKitUsageDescription</key>
-	<string>PillBox uses alarms so medication reminders fill your Lock Screen and Apple Watch until you confirm you took them.</string>
+	<string>MEDI uses alarms so medication reminders fill your Lock Screen and Apple Watch until you confirm you took them.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIAppFonts</key>

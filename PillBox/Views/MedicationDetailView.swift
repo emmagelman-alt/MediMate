@@ -38,8 +38,14 @@ struct MedicationDetailView: View {
                     }
                 }
                 if med.minHoursApart > 0 {
-                    Label("Doses kept at least \(med.minHoursApart) hours apart", systemImage: "arrow.left.and.right")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                    if Scheduler.gapTooShort(for: med) {
+                        Label("Some of these times are less than \(med.minHoursApart) hours apart. Check the directions with your pharmacist, or change the times.",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.subheadline).foregroundStyle(.orange)
+                    } else {
+                        Label("Doses kept at least \(med.minHoursApart) hours apart", systemImage: "arrow.left.and.right")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
                 }
                 Button { editing = true } label: { Label("Change times", systemImage: "clock.arrow.circlepath") }
             } header: {
@@ -97,12 +103,13 @@ struct MedicationDetailView: View {
         }
         .navigationTitle(med.name)
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $editing) { MedicationFormView(draft: MedDraft(med: med), mode: .edit(med)) }
+        .sheet(isPresented: $editing) { MedicationFormView(draft: MedDraft(med: med), mode: .edit(med)).reportsSaveErrors() }
         .confirmationDialog("Delete \(med.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
+                let name = med.name
+                HealthProfile.recordStopped(med)
                 context.delete(med)
-                try? context.save()
-                dismiss()
+                if context.saveOrReport("MEDI couldn't delete \(name). Try again.") { dismiss() }
             }
         } message: {
             Text("This removes its reminders and all its bottles.")

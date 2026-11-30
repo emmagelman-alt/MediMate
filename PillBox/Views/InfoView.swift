@@ -1,51 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// The person's own health details for the Info tab. Kept on the phone only, as JSON in UserDefaults.
-/// (The name stays in `patientName`, which Settings and the refill message also use.)
-struct HealthProfile: Codable, Equatable {
-    struct Item: Codable, Hashable, Identifiable {
-        var id = UUID()
-        var title = ""
-        var detail = ""
-    }
-
-    static let key = "healthProfile"
-
-    var birthDate: Date?
-    var insurancePlan = ""
-    var insuranceDetail = ""
-    var memberID = ""
-    var conditions: [Item] = []
-    var allergies: [Item] = []
-    var pastMeds: [Item] = []
-
-    static func decode(_ data: Data) -> HealthProfile {
-        (try? JSONDecoder().decode(HealthProfile.self, from: data)) ?? HealthProfile()
-    }
-
-    static var current: HealthProfile { decode(UserDefaults.standard.data(forKey: key) ?? Data()) }
-
-    func save() {
-        if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key) }
-    }
-
-    static func update(_ change: (inout HealthProfile) -> Void) {
-        var profile = current
-        change(&profile)
-        profile.save()
-    }
-
-    /// A deleted medication moves to "Past medications".
-    static func recordStopped(_ med: Medication, on date: Date = Date()) {
-        update { profile in
-            profile.pastMeds.removeAll { $0.title == med.displayName }
-            profile.pastMeds.insert(Item(title: med.displayName,
-                                         detail: "Stopped " + date.formatted(.dateTime.month(.wide).year())), at: 0)
-        }
-    }
-}
-
 /// "07 Info": who the person is, insurance, conditions, allergies, medications, providers,
 /// and pharmacy, in one scrolling page.
 struct InfoView: View {
@@ -54,12 +9,11 @@ struct InfoView: View {
     @Query(sort: \Medication.name) private var meds: [Medication]
     @Query(sort: \Prescriber.name) private var prescribers: [Prescriber]
     @AppStorage("patientName") private var patientName = ""
-    @AppStorage(HealthProfile.key) private var profileData = Data()
     @State private var editing = false
     @State private var selectedMed: Medication?
     @State private var contact: RefillRequest?
 
-    private var profile: HealthProfile { HealthProfile.decode(profileData) }
+    private var profile: HealthProfile { HealthProfileStore.shared.profile }
 
     var body: some View {
         @Bindable var router = router
@@ -98,6 +52,7 @@ struct InfoView: View {
         .fullScreenCover(item: $selectedMed) { med in
             MedDetailCard(med: med)
                 .presentationBackground(.ultraThinMaterial)
+                .reportsSaveErrors()
         }
     }
 
@@ -418,7 +373,7 @@ struct ProfileEditView: View {
         .onAppear {
             guard !loaded else { return }
             name = patientName
-            draft = .current
+            draft = HealthProfileStore.shared.profile
             loaded = true
         }
     }
@@ -468,7 +423,7 @@ struct ProfileEditView: View {
         p.conditions = clean(p.conditions)
         p.allergies = clean(p.allergies)
         p.pastMeds = clean(p.pastMeds)
-        p.save()
+        HealthProfileStore.shared.save(p)
         patientName = clean(name)
         dismiss()
     }

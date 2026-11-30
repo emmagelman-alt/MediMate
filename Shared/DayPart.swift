@@ -99,8 +99,13 @@ enum ClockText {
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
 
+    /// The clock time `minutes` after midnight on `day`. It's set as an hour and minute, not counted in
+    /// minutes from midnight, so 8:00 AM stays 8:00 AM on the days the clocks change.
     static func date(_ day: Date, minutes: Int, calendar: Calendar = .current) -> Date {
         let start = calendar.startOfDay(for: day)
-        return calendar.date(byAdding: .minute, value: minutes, to: start) ?? start
+        var parts = calendar.dateComponents([.year, .month, .day], from: start)
+        parts.hour = minutes / 60
+        parts.minute = minutes % 60
+        return calendar.date(from: parts) ?? calendar.date(byAdding: .minute, value: minutes, to: start) ?? start
     }
 }

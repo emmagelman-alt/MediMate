@@ -40,12 +40,27 @@ final class SchedulerTests: XCTestCase {
     }
 
     func testMinimumGapEnforcementDoesNotSilentlyDropDoses() {
-        knownIssue(26, "enforceGap currently omits doses that would be pushed past 23:59")
-
         let requested = [8 * 60, 13 * 60, 18 * 60, 21 * 60 + 30]
         let adjusted = Scheduler.enforceGap(requested, hours: 8)
 
         XCTAssertEqual(adjusted.count, requested.count, "An unsatisfiable schedule must be reported, not truncated")
+        XCTAssertTrue(Scheduler.gapTooShort(adjusted, hours: 8))
+        XCTAssertEqual(adjusted.first, 8 * 60, "The first dose keeps its time")
+        XCTAssertLessThanOrEqual(try XCTUnwrap(adjusted.last), Scheduler.lastDoseMinute)
+        XCTAssertEqual(adjusted, adjusted.sorted())
+    }
+
+    func testMinimumGapPullsLateDosesBackWhenTheyCanStillFit() {
+        let adjusted = Scheduler.enforceGap([5 * 60, 23 * 60, 23 * 60 + 30], hours: 1)
+
+        XCTAssertEqual(adjusted, [5 * 60, 22 * 60 + 59, 23 * 60 + 59])
+        XCTAssertFalse(Scheduler.gapTooShort(adjusted, hours: 1))
+    }
+
+    func testMinimumGapLeavesSchedulesThatAlreadyFitAlone() {
+        XCTAssertEqual(Scheduler.enforceGap([8 * 60, 18 * 60], hours: 8), [8 * 60, 18 * 60])
+        XCTAssertEqual(Scheduler.enforceGap([8 * 60, 13 * 60], hours: 8), [8 * 60, 16 * 60])
+        XCTAssertFalse(Scheduler.gapTooShort([8 * 60, 16 * 60], hours: 8))
     }
 
     func testSnoozeBeforePeriodEndRemainsWithinThePeriod() {
@@ -60,8 +75,6 @@ final class SchedulerTests: XCTestCase {
     }
 
     func testOverdueSnoozeDoesNotCrossIntoAnotherDayPeriod() {
-        knownIssue(24, "an overdue morning dose currently gets a 15-minute afternoon snooze")
-
         let day = TestSupport.date(2026, 11, 23)
         let slot = DoseSlot(day: day, minutes: 8 * 60, meds: [])
         let now = TestSupport.date(2026, 11, 23, hour: 12, minute: 30)
@@ -69,11 +82,11 @@ final class SchedulerTests: XCTestCase {
         let endOfMorning = ClockText.date(day, minutes: DayPart.morning.endMinutes)
 
         XCTAssertLessThanOrEqual(options.latest, endOfMorning)
+        XCTAssertTrue(options.presets.isEmpty)
+        XCTAssertFalse(SnoozeStore.canSnooze(slot, now: now))
     }
 
     func testClockDatePreservesRequestedMorningAcrossDSTBoundary() {
-        XCTExpectFailure("Additional scheduler regression: adding elapsed minutes from midnight shifts wall-clock doses after the spring DST transition")
-
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/New_York")!
         let dstStart = calendar.date(from: DateComponents(year: 2026, month: 3, day: 8))!
@@ -85,5 +98,15 @@ final class SchedulerTests: XCTestCase {
         XCTAssertEqual(components.day, 8)
         XCTAssertEqual(components.hour, 8)
         XCTAssertEqual(components.minute, 0)
+    }
+
+    func testClockDatePreservesEveningTimeWhenClocksGoBack() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        let dstEnd = calendar.date(from: DateComponents(year: 2026, month: 11, day: 1))!
+        let result = ClockText.date(dstEnd, minutes: 18 * 60, calendar: calendar)
+
+        XCTAssertEqual(calendar.component(.hour, from: result), 18)
+        XCTAssertEqual(calendar.component(.minute, from: result), 0)
     }
 }

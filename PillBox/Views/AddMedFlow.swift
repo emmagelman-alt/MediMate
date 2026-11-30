@@ -15,6 +15,7 @@ struct AddMedView: View {
     @State private var stage: Stage = .scan
     @State private var draft = MedDraft(parsed: ParsedLabel())
     @State private var labelImage: UIImage?
+    @State private var showPaywall = false
 
     var body: some View {
         Group {
@@ -28,8 +29,8 @@ struct AddMedView: View {
             case .confirm:
                 ConfirmInfoView(draft: $draft,
                                 onAdd: {
-                                    let med = MedSaver.save(draft, image: labelImage, context: context)
-                                    withAnimation(.easeInOut(duration: 0.3)) { stage = .added(med.name) }
+                                    // A fourth new medicine needs MEDI Unlimited; once it's on, adding carries on.
+                                    if MedSaver.needsUnlimited(draft, context: context) { showPaywall = true } else { add() }
                                 },
                                 onBack: { withAnimation(.easeInOut(duration: 0.3)) { stage = .scan } })
             case .added(let name):
@@ -40,6 +41,13 @@ struct AddMedView: View {
         }
         .transition(.opacity)
         .background(MediBackground())
+        .sheet(isPresented: $showPaywall) { UnlimitedPaywall(onUnlocked: add) }
+    }
+
+    private func add() {
+        // If saving fails, this page stays up with the details filled in.
+        guard let med = MedSaver.save(draft, image: labelImage, context: context) else { return }
+        withAnimation(.easeInOut(duration: 0.3)) { stage = .added(med.name) }
     }
 }
 
@@ -60,6 +68,8 @@ struct TakeScanView: View {
     @State private var fromSample = false
     @State private var showManualButton = false
     @State private var finished = false
+    /// A photo that wouldn't open or a label that couldn't be read, worded for the person.
+    @State private var scanError: String?
 
     enum CameraState { case checking, live, unavailable(String) }
 
@@ -112,15 +122,31 @@ struct TakeScanView: View {
             Task {
                 var images: [UIImage] = []
                 for item in items {
-                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                        images.append(image)
+                    do {
+                        if let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                            images.append(image)
+                        }
+                    } catch {
+                        // Counted below: a photo that's still downloading from iCloud, or isn't an image.
                     }
                 }
                 photoItems = []
-                if !images.isEmpty { replayScan(of: images, startOver: fromSample) }
+                let failed = items.count - images.count
+                if images.isEmpty {
+                    scanError = "MEDI couldn't open \(items.count == 1 ? "that photo" : "those photos"). Try another photo, or add the details yourself."
+                    showManualButton = true
+                } else {
+                    if failed > 0 { scanError = "MEDI couldn't open \(failed) of the photos, so it read the others." }
+                    replayScan(of: images, startOver: fromSample)
+                }
             }
         }
         .onDisappear { replay?.cancel() }
+        .alert("Couldn't read the label", isPresented: Binding(get: { scanError != nil }, set: { if !$0 { scanError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(scanError ?? "")
+        }
     }
 
     // MARK: Camera area
@@ -137,7 +163,9 @@ struct TakeScanView: View {
                 case .checking:
                     ProgressView()
                 case .live:
-                    LiveTextScanner { lines in session.add(lines) }
+                    LiveTextScanner(onLines: { lines in session.add(lines) }, onError: {
+                        cameraState = .unavailable("The camera couldn't start. Try a photo of the label or a sample label instead.")
+                    })
                 case .unavailable(let reason):
                     VStack(spacing: 14) {
                         Text("(camera area)").font(.karla(40))
@@ -318,7 +346,14 @@ struct TakeScanView: View {
                     stillImage = image
                     photoProgress = (n + 1, images.count)
                 }
-                guard let lines = try? await LabelReader.readLines(from: image), !Task.isCancelled else { break }
+                let lines: [String]
+                do {
+                    lines = try await LabelReader.readLines(from: image)
+                } catch {
+                    scanError = "MEDI couldn't read the text in that photo. Try a sharper photo in good light, or add the details yourself."
+                    break
+                }
+                if Task.isCancelled { break }
                 for i in lines.indices {
                     try? await Task.sleep(for: pause)
                     if Task.isCancelled { return }
@@ -383,6 +418,8 @@ private struct ScanSweep: View {
 /// The live camera, reading text as it moves (VisionKit). Needs a real iPhone.
 struct LiveTextScanner: UIViewControllerRepresentable {
     var onLines: ([String]) -> Void
+    /// Called once if the camera can't start scanning.
+    var onError: () -> Void = {}
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let scanner = DataScannerViewController(
@@ -400,7 +437,15 @@ struct LiveTextScanner: UIViewControllerRepresentable {
 
     func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
         context.coordinator.onLines = onLines
-        if !scanner.isScanning { try? scanner.startScanning() }
+        guard !scanner.isScanning, !context.coordinator.startFailed else { return }
+        do {
+            try scanner.startScanning()
+        } catch {
+            context.coordinator.startFailed = true
+            let onError = onError
+            // Not during this view update: the error changes what the screen shows.
+            Task { @MainActor in onError() }
+        }
     }
 
     static func dismantleUIViewController(_ scanner: DataScannerViewController, coordinator: Coordinator) {
@@ -412,6 +457,7 @@ struct LiveTextScanner: UIViewControllerRepresentable {
     @MainActor
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
         var onLines: ([String]) -> Void
+        var startFailed = false
         init(onLines: @escaping ([String]) -> Void) { self.onLines = onLines }
 
         func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
@@ -451,12 +497,12 @@ struct ConfirmInfoView: View {
             .accessibilityHint("Double-tap to edit")
         } rows: {
             MedEditRow(text: "Dosage: " + MedText.dosage(draft)) { editing = .dosage }
-            MedEditRow(text: "Time: " + MedText.times(for: draft)) { editing = .time }
+            MedEditRow(text: "Time: " + (draft.needsWeekday ? "once a week, pick the day" : MedText.times(for: draft))) { editing = .time }
             MedEditRow(text: "Expires: " + (draft.hasExpiration ? MedText.date(draft.expiration) : "x/x/x")) { editing = .expiration }
             MedEditRow(text: "Provider: " + (draft.prescriberName.isEmpty ? "x" : draft.prescriberName)) { editing = .provider }
         } buttons: {
             MediButton(title: "ADD TO PILLBOX", style: .go, width: 306) { onAdd() }
-                .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty || draft.needsWeekday)
             MediButton(title: "GO BACK", style: .plain, width: 306) { onBack() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -572,6 +618,17 @@ struct MedFieldEditor: View {
         case .asNeeded:
             Section {
                 Text("No reminders. Take it when you need it.")
+            }
+        }
+        if timeMode.wrappedValue != .asNeeded && !draft.everyDay {
+            Section {
+                WeekdayPicker(selection: $draft.weekdays)
+            } header: {
+                Text("Which days")
+            } footer: {
+                if draft.needsWeekday {
+                    Text("The label says once a week but not which day. Pick the day you take it.")
+                }
             }
         }
     }
@@ -716,20 +773,39 @@ struct MedAddedView: View {
 
 @MainActor
 enum MedSaver {
+    /// The medicine already in the pill box that this label is another bottle of: same name and strength.
+    static func existingMatch(for draft: MedDraft, in meds: [Medication]) -> Medication? {
+        let squash = { (s: String) in s.replacingOccurrences(of: " ", with: "").lowercased() }
+        let name = draft.name.trimmingCharacters(in: .whitespaces)
+        return meds.first { $0.name.caseInsensitiveCompare(name) == .orderedSame && squash($0.strength) == squash(draft.strength) }
+    }
+
+    /// Whether saving this label would add a new medicine beyond the free ones without MEDI Unlimited.
+    /// Another bottle of a medicine that's already there is always free.
+    static func needsUnlimited(_ draft: MedDraft, context: ModelContext) -> Bool {
+        let meds = (try? context.fetch(FetchDescriptor<Medication>())) ?? []
+        return existingMatch(for: draft, in: meds) == nil
+            && !Subscription.shared.canAddMedication(medicationCount: meds.count)
+    }
+
     /// Saves a new bottle. A bottle of a medication that's already in the pill box joins it (same schedule).
+    /// Returns nil, and tells the person, if it couldn't be saved.
     @discardableResult
-    static func save(_ draft: MedDraft, image: UIImage?, context: ModelContext) -> Medication {
+    static func save(_ draft: MedDraft, image: UIImage?, context: ModelContext) -> Medication? {
         let meds = (try? context.fetch(FetchDescriptor<Medication>())) ?? []
         let prescribers = (try? context.fetch(FetchDescriptor<Prescriber>())) ?? []
-        let squash = { (s: String) in s.replacingOccurrences(of: " ", with: "").lowercased() }
         let name = draft.name.trimmingCharacters(in: .whitespaces)
 
         let med: Medication
-        if let match = meds.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame && squash($0.strength) == squash(draft.strength) }) {
+        if let match = existingMatch(for: draft, in: meds) {
             med = match
             // A newer label can say what the pill looks like when the first one didn't.
             if !draft.pillShape.isEmpty { draft.applyLooks(to: med) }
         } else {
+            guard Subscription.shared.canAddMedication(medicationCount: meds.count) else {
+                AppRouter.shared.saveError = "You have \(Subscription.freeMedicationLimit) medicines, the most MEDI includes for free. Get MEDI Unlimited in Settings to add more."
+                return nil
+            }
             med = Medication(name: name, strength: draft.strength)
             med.colorIndex = meds.count
             draft.apply(to: med)
@@ -767,7 +843,7 @@ enum MedSaver {
             UserDefaults.standard.set(patient, forKey: "patientName")
         }
 
-        try? context.save()
+        guard context.saveOrReport("MEDI couldn't save this medicine. Try adding it again.") else { return nil }
         Task { await ReminderService.shared.rescheduleAll(context: context) }
         return med
     }
@@ -791,7 +867,7 @@ enum MedSaver {
                 med.prescriber = p
             }
         }
-        try? context.save()
+        guard context.saveOrReport("MEDI couldn't save your changes to \(med.name). Try again.") else { return }
         Task { await ReminderService.shared.rescheduleAll(context: context) }
     }
 }

@@ -7,6 +7,7 @@ struct PillBoxApp: App {
 
     init() {
         ReminderService.shared.configure()
+        Subscription.shared.start()
         if ProcessInfo.processInfo.arguments.contains("-seedDemoData") {
             DemoData.seed(into: AppModel.container.mainContext)
         }

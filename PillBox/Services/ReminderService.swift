@@ -24,9 +24,17 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
     static let snoozeAction = "SNOOZE"
     /// Minutes after the dose time when backup reminders repeat.
     static let followUps = [5, 10, 15, 20, 30, 45, 60, 90]
-    /// Calendar-day offsets scheduled during one refresh. Kept as a policy value so reminder
-    /// horizon and notification-budget tests can guard this safety-critical behavior.
-    static let scheduledDayOffsets = 0...1
+    /// Days scheduled ahead on each refresh: today and the next 7 days. The schedule is set again whenever
+    /// MEDI opens or a dose is confirmed (including from the alarm's Taken button), so it only runs out if
+    /// neither happens for a week, and a notice asks the person to open MEDI the day before it does.
+    static let scheduledDayOffsets = 0...7
+
+    /// When the "open MEDI to keep your reminders" notice fires: 10 AM on the second-to-last scheduled
+    /// day, so there's still a day of alarms left after it.
+    static func horizonNoticeDate(now: Date, calendar: Calendar = .current) -> Date {
+        let day = calendar.date(byAdding: .day, value: scheduledDayOffsets.upperBound - 1, to: now) ?? now
+        return ClockText.date(day, minutes: 10 * 60, calendar: calendar)
+    }
 
     var alarmsAllowed: Bool { AlarmManager.shared.authorizationState == .authorized }
 
@@ -69,8 +77,17 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func rescheduleNow(context: ModelContext) async {
-        let meds = (try? context.fetch(FetchDescriptor<Medication>())) ?? []
-        let logs = (try? context.fetch(FetchDescriptor<DoseLog>())) ?? []
+        // Without the saved medicines, leave every alarm as it is rather than clear them.
+        guard AppModel.storeError == nil else { return }
+        let meds: [Medication]
+        let logs: [DoseLog]
+        do {
+            meds = try context.fetch(FetchDescriptor<Medication>())
+            logs = try context.fetch(FetchDescriptor<DoseLog>())
+        } catch {
+            Self.log.error("Couldn't read medicines to set reminders: \(error.localizedDescription, privacy: .public)")
+            return
+        }
         let now = Date()
         let center = UNUserNotificationCenter.current()
 
@@ -93,12 +110,15 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
             try? AlarmManager.shared.cancel(id: alarm.id)
         }
         let pending = await center.pendingNotificationRequests()
-        center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { id in
+        let toRemove = pending.map(\.identifier).filter { id in
             if testPending, let testKey, id.hasPrefix("dose-\(testKey)-") { return false }
-            return id.hasPrefix("dose-") || id.hasPrefix("exp-") || id.hasPrefix("low-")
-        })
+            return Self.ownedPrefixes.contains { id.hasPrefix($0) }
+        }
+        center.removePendingNotificationRequests(withIdentifiers: toRemove)
 
-        // Doses for today and tomorrow.
+        // Alarms for every dose in the next week. Notifications are collected first and added at the end,
+        // within iOS's limit.
+        var notifications: [NotificationBudget.Candidate] = []
         var doseKeys: Set<String> = []
         for offset in Self.scheduledDayOffsets {
             let day = Calendar.current.date(byAdding: .day, value: offset, to: now)!
@@ -112,19 +132,35 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
                 case .due: fireDate = now.addingTimeInterval(60)
                 case .upcoming: fireDate = slot.date
                 }
-                await schedule(slot, at: fireDate, snoozed: snoozed, ringing: ringing)
+                await scheduleAlarm(slot, at: fireDate, snoozed: snoozed, ringing: ringing)
+                notifications += doseNotifications(for: slot, at: fireDate, now: now)
             }
         }
         if let testKey, let testSnoozedUntil, !doseKeys.contains(testKey),
            let slot = DoseActions.slot(for: testKey, context: context) {
-            await schedule(slot, at: testSnoozedUntil, snoozed: true, ringing: ringing)
+            await scheduleAlarm(slot, at: testSnoozedUntil, snoozed: true, ringing: ringing)
+            notifications += doseNotifications(for: slot, at: testSnoozedUntil, now: now)
         }
-        scheduleExpiryWarnings(meds: meds, now: now)
+        notifications += expiryWarnings(meds: meds, now: now)
+        if !doseKeys.isEmpty { notifications.append(horizonNotice(now: now)) }
+
+        // The test reminder's notifications, when they were left in place, use part of the limit.
+        let stillPending = pending.count - toRemove.count
+        for candidate in NotificationBudget.choose(notifications, available: NotificationBudget.limit - stillPending) {
+            try? await center.add(candidate.request)
+        }
     }
 
-    /// Sets one dose's alarm and its backup notifications. An alarm that's ringing right now keeps ringing,
-    /// unless the dose has just been snoozed: then it's stopped and set again for the snooze time.
-    private func schedule(_ slot: DoseSlot, at date: Date, snoozed: Bool, ringing: Set<UUID>) async {
+    /// Settings > Privacy: leave medicine names out of notifications, which can show on the Lock Screen.
+    static let hideMedicationNamesKey = "hideMedicationNames"
+    static var hidesMedicationNames: Bool { UserDefaults.standard.bool(forKey: hideMedicationNamesKey) }
+
+    /// Identifier prefixes of the notifications MEDI schedules, which a refresh clears and sets again.
+    static let ownedPrefixes = ["dose-", "exp-", "low-", "horizon"]
+
+    /// Sets one dose's alarm. An alarm that's ringing right now keeps ringing, unless the dose has just
+    /// been snoozed: then it's stopped and set again for the snooze time.
+    private func scheduleAlarm(_ slot: DoseSlot, at date: Date, snoozed: Bool, ringing: Set<UUID>) async {
         let id = Self.alarmID(slot.key)
         alarmSlots[id] = slot.key
         let isRinging = ringing.contains(id)
@@ -133,7 +169,20 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
             try? AlarmManager.shared.cancel(id: id)
         }
         if !isRinging || snoozed { await scheduleAlarm(for: slot, at: date) }
-        scheduleNotifications(for: slot, at: date)
+    }
+
+    /// The notice that the schedule is about to run out. It never names medicines.
+    private func horizonNotice(now: Date) -> NotificationBudget.Candidate {
+        let fire = Self.horizonNoticeDate(now: now)
+        let content = UNMutableNotificationContent()
+        content.title = "Keep your MEDI reminders on"
+        content.body = "Your medication alarms are set through tomorrow. Open MEDI so they keep coming after that."
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
+        let request = UNNotificationRequest(identifier: "horizon", content: content,
+                                            trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
+        return .init(kind: .horizonNotice, fire: fire, request: request)
     }
 
     func scheduleAlarm(for slot: DoseSlot, at date: Date) async {
@@ -211,18 +260,28 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
         return nil
     }
 
+    /// Adds one dose's notifications straight away (the test reminder, which is only a few).
     func scheduleNotifications(for slot: DoseSlot, at date: Date) {
         let center = UNUserNotificationCenter.current()
+        for candidate in doseNotifications(for: slot, at: date, now: Date()) {
+            center.add(candidate.request)
+        }
+    }
+
+    /// One dose's notifications: one at the dose time when alarms are off, then backup reminders every
+    /// few minutes until it's confirmed.
+    func doseNotifications(for slot: DoseSlot, at date: Date, now: Date) -> [NotificationBudget.Candidate] {
         let names = slot.meds.map(\.displayName).joined(separator: ", ")
-        // When alarms are off, the first notification fires right at the dose time.
         let offsets = (alarmsAllowed ? [] : [0]) + Self.followUps
-        for minutes in offsets {
+        return offsets.compactMap { minutes in
             let fire = date.addingTimeInterval(Double(minutes) * 60)
-            guard fire > Date() else { continue }
+            guard fire > now else { return nil }
             let content = UNMutableNotificationContent()
             content.title = minutes == 0 ? "Time for your \(slot.title.lowercased())" : "Still waiting: \(slot.title.lowercased())"
-            content.body = "\(names). Tap to confirm you took them."
-            content.sound = .defaultCritical
+            content.body = Self.hidesMedicationNames ? "Tap to confirm you took them." : "\(names). Tap to confirm you took them."
+            // The standard sound: a critical alert would need Apple's Critical Alerts entitlement. The alarm
+            // itself already rings through Silent and Focus.
+            content.sound = .default
             content.interruptionLevel = .timeSensitive
             content.categoryIdentifier = Self.doseCategory
             content.threadIdentifier = slot.key
@@ -230,7 +289,7 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
             let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: fire)
             let request = UNNotificationRequest(identifier: "dose-\(slot.key)-\(minutes)", content: content,
                                                 trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
-            center.add(request)
+            return .init(kind: minutes == 0 ? .doseTime : .followUp, fire: fire, request: request)
         }
     }
 
@@ -242,8 +301,8 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
     }
 
-    private func scheduleExpiryWarnings(meds: [Medication], now: Date) {
-        var requests: [(Date, UNNotificationRequest)] = []
+    private func expiryWarnings(meds: [Medication], now: Date) -> [NotificationBudget.Candidate] {
+        var requests: [NotificationBudget.Candidate] = []
         for med in meds {
             for bottle in med.activeBottles {
                 guard let exp = bottle.expirationDate else { continue }
@@ -252,21 +311,22 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
                     let fire = ClockText.date(day, minutes: 9 * 60)
                     guard fire > now else { continue }
                     let content = UNMutableNotificationContent()
-                    content.title = daysBefore == 0 ? "\(med.displayName) expires today" : "\(med.displayName) expires in \(daysBefore == 30 ? "1 month" : daysBefore == 14 ? "2 weeks" : "1 week")"
+                    let hide = Self.hidesMedicationNames
+                    let what = hide ? "A medicine" : med.displayName
+                    content.title = daysBefore == 0 ? "\(what) expires today" : "\(what) expires in \(daysBefore == 30 ? "1 month" : daysBefore == 14 ? "2 weeks" : "1 week")"
                     content.body = daysBefore == 0
-                        ? "Don't take pills from this bottle after today. Scan the label of your new bottle in PillBox."
+                        ? "Don't take pills from this bottle after today. Scan the label of your new bottle in MEDI."
+                        : hide ? "Open MEDI to see which one and plan a refill."
                         : "Plan a refill. Rx #\(bottle.rxNumber.isEmpty ? "—" : bottle.rxNumber)."
                     content.sound = .default
                     let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
-                    requests.append((fire, UNNotificationRequest(identifier: "exp-\(bottle.id.uuidString)-\(daysBefore)", content: content,
-                                                                 trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))))
+                    let request = UNNotificationRequest(identifier: "exp-\(bottle.id.uuidString)-\(daysBefore)", content: content,
+                                                        trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
+                    requests.append(.init(kind: .expiry, fire: fire, request: request))
                 }
             }
         }
-        // iOS keeps at most 64 pending notifications; keep the soonest warnings.
-        for (_, r) in requests.sorted(by: { $0.0 < $1.0 }).prefix(16) {
-            UNUserNotificationCenter.current().add(r)
-        }
+        return requests
     }
 
     /// A test reminder for demos: fires in `seconds`.
@@ -311,7 +371,10 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
         await MainActor.run {
             switch action {
             case ReminderService.takenAction:
-                DoseActions.markTaken(slotKey: key, context: AppModel.container.mainContext)
+                let context = AppModel.container.mainContext
+                if DoseActions.markTaken(slotKey: key, context: context) {
+                    Task { await ReminderService.shared.rescheduleAll(context: context) }
+                }
             case ReminderService.snoozeAction:
                 AppRouter.shared.openTakeScreen(slotKey: key, snooze: true)
             default:
@@ -336,7 +399,12 @@ struct TakenIntent: LiveActivityIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        DoseActions.markTaken(slotKey: slotKey, context: AppModel.container.mainContext)
+        // Confirming from the alarm also sets the next week of reminders again, so they keep going for
+        // someone who mostly confirms from the Lock Screen without opening MEDI.
+        let context = AppModel.container.mainContext
+        if DoseActions.markTaken(slotKey: slotKey, context: context) {
+            await ReminderService.shared.rescheduleAll(context: context)
+        }
         return .result()
     }
 }

@@ -1,4 +1,5 @@
 import AlarmKit
+import StoreKit
 import SwiftData
 import SwiftUI
 import UserNotifications
@@ -7,11 +8,17 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @AppStorage("patientName") private var patientName = ""
+    @AppStorage("hideMedicationNames") private var hideMedicationNames = false
     @State private var times: [DayPart: Date] = [:]
     @State private var alarmState = AlarmManager.shared.authorizationState
     @State private var notificationsOn = false
     @State private var testScheduled = false
     @State private var confirmWipe = false
+    @State private var showPaywall = false
+    @State private var showManageSubscription = false
+    @State private var restoreMessage: String?
+    @Query private var meds: [Medication]
+    private let subscription = Subscription.shared
 
     var body: some View {
         NavigationStack {
@@ -59,6 +66,36 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    if subscription.isUnlimited {
+                        Label("MEDI Unlimited is on", systemImage: "checkmark.seal.fill")
+                        Button("Manage subscription") { showManageSubscription = true }
+                    } else {
+                        // More than 3 is possible after a subscription ends, so never show "5 of 3".
+                        LabeledContent("Free medicines used", value: "\(min(meds.count, Subscription.freeMedicationLimit)) of \(Subscription.freeMedicationLimit)")
+                        Button("Get MEDI Unlimited") { showPaywall = true }
+                    }
+                    Button("Restore purchases") {
+                        Task {
+                            restoreMessage = await subscription.restore()
+                                ? "MEDI Unlimited is on."
+                                : "No MEDI Unlimited subscription was found for this Apple Account."
+                        }
+                    }
+                } header: {
+                    Text("MEDI Unlimited")
+                } footer: {
+                    Text("Your first \(Subscription.freeMedicationLimit) medicines are free, always, with every feature. MEDI Unlimited is a monthly subscription for adding more. Medicines you've added keep their alarms either way.")
+                }
+
+                Section {
+                    Toggle("Hide medicine names", isOn: $hideMedicationNames)
+                } header: {
+                    Text("Privacy")
+                } footer: {
+                    Text("Reminders on the Lock Screen and Apple Watch say \"Morning meds\" instead of naming each medicine. Alarms never name them.")
+                }
+
+                Section {
                     Label("Labels are read on this iPhone. Photos and health details are never uploaded.", systemImage: "lock.shield.fill")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -71,6 +108,16 @@ struct SettingsView: View {
                     }
                     Button("Delete all data", role: .destructive) { confirmWipe = true }
                 }
+            }
+            .sheet(isPresented: $showPaywall) { UnlimitedPaywall() }
+            .manageSubscriptionsSheet(isPresented: $showManageSubscription)
+            .alert("Restore purchases", isPresented: Binding(get: { restoreMessage != nil }, set: { if !$0 { restoreMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(restoreMessage ?? "")
+            }
+            .onChange(of: hideMedicationNames) {
+                Task { await ReminderService.shared.rescheduleAll(context: context) }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

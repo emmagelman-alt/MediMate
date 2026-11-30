@@ -170,7 +170,7 @@ final class ScanSession {
         case "dose": "\(p.pillsPerDose) \(p.form)"
         case "frequency":
             "\(p.frequency.rawValue) \(p.timesPerDay) \(p.intervalHours) \(p.minHoursApart) "
-                + "\(p.dayParts.map(\.rawValue)) \(p.weekdays)"
+                + "\(p.dayParts.map(\.rawValue)) \(p.weekdays) \(p.weeklyDayMissing)"
         case "expiration": p.expiration.map { "\($0.timeIntervalSince1970)" } ?? ""
         case "prescriber": p.prescriberName.uppercased()
         case "patient": p.patientName.uppercased()
@@ -196,6 +196,7 @@ final class ScanSession {
             l.minHoursApart = p.minHoursApart
             l.dayParts = p.dayParts
             l.weekdays = p.weekdays
+            l.weeklyDayMissing = p.weeklyDayMissing
         case "expiration": l.expiration = p.expiration
         case "prescriber": l.prescriberName = p.prescriberName
         case "patient": l.patientName = p.patientName

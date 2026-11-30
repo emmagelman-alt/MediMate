@@ -1,8 +1,13 @@
 import Foundation
+import os
 import SwiftData
 import SwiftUI
 
 enum AppModel {
+    /// Set when the saved medicines couldn't be opened. MEDI then runs on an empty, temporary store so it
+    /// can explain the problem, and never touches the saved file or clears the alarms already set.
+    @MainActor static private(set) var storeError: String?
+
     @MainActor static let container: ModelContainer = {
         let schema = Schema([Medication.self, Bottle.self, Prescriber.self, DoseLog.self])
         let inMemory = ProcessInfo.processInfo.arguments.contains("-inMemory")
@@ -10,7 +15,12 @@ enum AppModel {
         do {
             return try ModelContainer(for: schema, configurations: config)
         } catch {
-            fatalError("Could not open the PillBox database: \(error)")
+            Logger(subsystem: "com.emmagelman.PillBox", category: "storage")
+                .fault("Could not open the saved medicines: \(error.localizedDescription, privacy: .public)")
+            storeError = error.localizedDescription
+            // An in-memory store of the same models only fails if the models themselves are broken, which
+            // the unit tests catch before release.
+            return try! ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
         }
     }()
 
@@ -40,6 +50,11 @@ final class AppRouter {
     /// Sample label to read automatically when the scanner opens (demo and screenshots).
     var scanDemoAsset: String?
     var medsPath = NavigationPath()
+    /// A save that failed, worded for the person. Shown by `reportsSaveErrors()`.
+    var saveError: String?
+    /// Doses whose part of the day is over and whose screen was closed with "Close for now", so the
+    /// regular check doesn't cover the screen with them again while MEDI stays open.
+    var closedForNow: Set<String> = []
 
     func openTakeScreen(slotKey: String, snooze: Bool = false) {
         showSnoozeOnOpen = snooze
@@ -58,34 +73,54 @@ final class AppRouter {
         if activeSlotKey == slotKey { activeSlotKey = nil }
         if Self.awaitingSlotKey == slotKey { UserDefaults.standard.removeObject(forKey: Self.awaitingKey) }
     }
+
+    /// Closes the screen of a dose that can't be snoozed any more, without marking it taken.
+    func closeForNow(slotKey: String) {
+        closedForNow.insert(slotKey)
+        doneWithTakeScreen(slotKey: slotKey)
+    }
 }
 
 /// Shared actions used by screens, alarms and notifications.
 @MainActor
 enum DoseActions {
-    static func markTaken(slotKey: String, context: ModelContext) {
-        let existing = (try? context.fetch(FetchDescriptor<DoseLog>(predicate: #Predicate { $0.slotKey == slotKey }))) ?? []
-        guard existing.isEmpty else { return }
-        let meds = (try? context.fetch(FetchDescriptor<Medication>())) ?? []
-        var ids: [UUID] = []
-        if let (day, minutes) = Scheduler.parse(key: slotKey),
-           let slot = Scheduler.slots(on: day, meds: meds).first(where: { $0.minutes == minutes }) {
-            for med in slot.meds {
-                ids.append(med.id)
-                // Count pills down from the bottle that expires first.
-                var toTake = med.pillsPerDose
-                for bottle in med.activeBottles where toTake > 0 {
-                    let used = min(toTake, bottle.pillsRemaining)
-                    bottle.pillsRemaining -= used
-                    toTake -= used
+    /// Records a dose as taken. Its reminders are cleared only once that's safely saved: if saving fails,
+    /// the reminders stay on and the person is told, so a dose is never silently lost. Returns whether the
+    /// dose is recorded.
+    @discardableResult
+    static func markTaken(slotKey: String, context: ModelContext) -> Bool {
+        do {
+            let existing = try context.fetch(FetchDescriptor<DoseLog>(predicate: #Predicate { $0.slotKey == slotKey }))
+            if existing.isEmpty {
+                let meds = try context.fetch(FetchDescriptor<Medication>())
+                var ids: [UUID] = []
+                if let (day, minutes) = Scheduler.parse(key: slotKey),
+                   let slot = Scheduler.slots(on: day, meds: meds).first(where: { $0.minutes == minutes }) {
+                    for med in slot.meds {
+                        ids.append(med.id)
+                        // Count pills down from the bottle that expires first.
+                        var toTake = med.pillsPerDose
+                        for bottle in med.activeBottles where toTake > 0 {
+                            let used = min(toTake, bottle.pillsRemaining)
+                            bottle.pillsRemaining -= used
+                            toTake -= used
+                        }
+                    }
                 }
+                context.insert(DoseLog(slotKey: slotKey, medicationIDs: ids))
+                try context.save()
             }
+        } catch {
+            Logger(subsystem: "com.emmagelman.PillBox", category: "storage")
+                .error("Couldn't record dose \(slotKey, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            context.rollback()
+            AppRouter.shared.saveError = "MEDI couldn't record this dose, so its reminders are still on. Try again in a moment."
+            return false
         }
-        context.insert(DoseLog(slotKey: slotKey, medicationIDs: ids))
         SnoozeStore.set(slotKey, until: nil)
-        try? context.save()
         ReminderService.shared.cancelReminders(for: slotKey)
         AppRouter.shared.doneWithTakeScreen(slotKey: slotKey)
+        return true
     }
 
     static func snooze(slotKey: String, until date: Date, context: ModelContext) {
@@ -122,6 +157,6 @@ enum SavedDataFixes {
                 .joined(separator: " · ")
             changed = true
         }
-        if changed { try? context.save() }
+        if changed { context.saveOrReport(nil) }
     }
 }

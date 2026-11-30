@@ -36,6 +36,7 @@ struct MediPillBoxView: View {
         .fullScreenCover(item: $selected) { med in
             MedDetailCard(med: med)
                 .presentationBackground(.ultraThinMaterial)
+                .reportsSaveErrors()
         }
     }
 
@@ -126,8 +127,9 @@ struct MedDetailCard: View {
 
     private func delete() {
         HealthProfile.recordStopped(med)
+        let name = med.name
         context.delete(med)
-        try? context.save()
+        guard context.saveOrReport("MEDI couldn't delete \(name). Try again.") else { return }
         Task { await ReminderService.shared.rescheduleAll(context: context) }
         dismiss()
     }

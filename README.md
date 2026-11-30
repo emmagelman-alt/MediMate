@@ -6,7 +6,7 @@ MEDI is an iPhone app (SwiftUI, iOS 26) built for DU Hacksgiving on November 21â
 - **How it was built:** [`PROMPT_LOG.md`](PROMPT_LOG.md) has every prompt sent to the AI agent, and [`SPEC.md`](SPEC.md) is the original brief.
 - **The raw AI version:** [`original-app-no-edits/`](original-app-no-edits) is the first version Claude Code built, before our Figma redesign.
 
-The Xcode project and code still use the working name **PillBox**, and that's also the name under the app's icon on the home screen.
+The app is called **MEDI**: that's the name under its icon and in its permission prompts. The Xcode project and code still use the working name **PillBox**.
 
 ## Set it up
 
@@ -160,9 +160,10 @@ The app opens straight to any screen when launched with `-screen <name>`: `pillb
 | Folder | What's there |
 |--------|--------------|
 | `PillBox/Models` | SwiftData models: `Medication` (schedule), `Bottle` (one label, own expiration), `Prescriber`, `DoseLog` |
-| `PillBox/Logic` | `Schedule.swift` (dose times, parts of the day, hours-apart rules, snooze limits), `Expiry.swift`, `LabelReader.swift` (Vision), `LabelParser.swift` (turns label text into fields), `ScanSession.swift` (votes across camera readings and photos), `KnownDrugs.swift` (drug names and misread correction) |
-| `PillBox/Services` | `ReminderService.swift` (AlarmKit alarms, backup notifications, expiration warnings, alarm buttons), `AppModel.swift` (navigation, mark taken, snooze) |
-| `PillBox/Views` | One file per screen. `MediDesign.swift` holds the MEDI colours, bottom bar and onboarding sun |
+| `PillBox/Logic` | `Schedule.swift` (dose times, parts of the day, hours-apart rules, snooze limits), `NotificationBudget.swift` (which reminders fit in iOS's 64), `Expiry.swift`, `LabelReader.swift` (Vision), `LabelParser.swift` (turns label text into fields), `ScanSession.swift` (votes across camera readings and photos), `KnownDrugs.swift` (drug names and misread correction) |
+| `PillBox/Services` | `ReminderService.swift` (a week of AlarmKit alarms, backup notifications, expiration warnings, alarm buttons), `AppModel.swift` (navigation, mark taken, snooze), `SaveErrors.swift` (saving, and the "Couldn't save" message), `HealthProfileStore.swift` (the Info tab's health details, in a protected file), `Subscription.swift` (MEDI Unlimited: 3 free medicines, the $3.99/month StoreKit subscription) |
+| `PillBox/Views` | One file per screen. `MediDesign.swift` holds the MEDI colours, bottom bar and onboarding sun. `UnlimitedPaywall.swift` is the MEDI Unlimited offer |
+| `Config` | `PillBox-Info.plist`, and `MEDI.storekit`, the StoreKit test file the PillBox scheme uses when run from Xcode |
 | `PillBox/Demo` | Demo data and the sample label text |
 | `Shared` | Day parts and pill colors (kept separate for a future Apple Watch app) |
 | `Tools` | `make-assets` draws the sample labels; `flatten-app-icon.swift` turns the Figma "App icon on blush" export into the square iOS icon; `screenshots.sh`; `sign-simulator-build.sh` (see the simulator note above) |

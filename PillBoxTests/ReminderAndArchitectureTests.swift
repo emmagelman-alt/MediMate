@@ -1,25 +1,79 @@
 import Foundation
+import UserNotifications
 import XCTest
 @testable import PillBox
 
 @MainActor
 final class ReminderPolicyTests: XCTestCase {
     func testReminderHorizonCoversAtLeastOneWeekWithoutReopeningTheApp() {
-        knownIssue(12, "the production horizon currently covers only today and tomorrow")
-
         XCTAssertGreaterThanOrEqual(ReminderService.scheduledDayOffsets.count, 7)
     }
 
+    func testHorizonNoticeComesADayBeforeTheScheduleRunsOut() throws {
+        let calendar = TestSupport.calendar
+        let now = TestSupport.date(2026, 11, 23, hour: 21)
+        let notice = ReminderService.horizonNoticeDate(now: now, calendar: calendar)
+        let lastDay = try XCTUnwrap(calendar.date(byAdding: .day, value: ReminderService.scheduledDayOffsets.upperBound, to: now))
+
+        XCTAssertGreaterThan(notice, now)
+        XCTAssertEqual(calendar.dateComponents([.day], from: calendar.startOfDay(for: notice), to: calendar.startOfDay(for: lastDay)).day, 1)
+        XCTAssertEqual(calendar.component(.hour, from: notice), 10)
+    }
+
+    /// Four dose times a day for the whole scheduled week, with every backup reminder, plus three bottles'
+    /// expiration warnings: far more than iOS's 64, so the budget has to choose.
+    private func busyWeek(alarmsAllowed: Bool) -> [NotificationBudget.Candidate] {
+        let start = TestSupport.date(2026, 11, 23)
+        var candidates: [NotificationBudget.Candidate] = []
+        func add(_ kind: NotificationBudget.Kind, _ fire: Date) {
+            let id = "\(kind)-\(candidates.count)"
+            candidates.append(.init(kind: kind, fire: fire, request: UNNotificationRequest(identifier: id, content: UNNotificationContent(), trigger: nil)))
+        }
+        for day in ReminderService.scheduledDayOffsets {
+            for minutes in [8 * 60, 13 * 60, 18 * 60, 22 * 60] {
+                let doseTime = start.addingTimeInterval(Double(day * 24 * 60 + minutes) * 60)
+                if !alarmsAllowed { add(.doseTime, doseTime) }
+                for followUp in ReminderService.followUps {
+                    add(.followUp, doseTime.addingTimeInterval(Double(followUp) * 60))
+                }
+            }
+        }
+        for bottle in 0..<3 {
+            for daysBefore in [30, 14, 7, 0] {
+                add(.expiry, start.addingTimeInterval(Double((40 + bottle * 10 - daysBefore) * 24 * 60 * 60)))
+            }
+        }
+        add(.horizonNotice, start.addingTimeInterval(6.5 * 24 * 60 * 60))
+        return candidates
+    }
+
     func testCommonDosePlanFitsNotificationBudgetIncludingExpiryReserve() {
-        knownIssue(14, "dose follow-ups and expiration warnings currently have separate budgets")
+        for alarmsAllowed in [true, false] {
+            let candidates = busyWeek(alarmsAllowed: alarmsAllowed)
+            let chosen = NotificationBudget.choose(candidates, available: NotificationBudget.limit)
+            let kinds = chosen.map(\.kind)
+            let nearestDoseFollowUps = candidates.filter { $0.kind == .followUp }
+                .sorted { $0.fire < $1.fire }
+                .prefix(ReminderService.followUps.count)
 
-        let distinctDoseTimesPerDay = 4
-        let expiryReserve = 16
-        let doseRequests = distinctDoseTimesPerDay
-            * ReminderService.scheduledDayOffsets.count
-            * ReminderService.followUps.count
+            XCTAssertGreaterThan(candidates.count, NotificationBudget.limit)
+            XCTAssertEqual(chosen.count, NotificationBudget.limit, "alarms allowed: \(alarmsAllowed)")
+            XCTAssertEqual(kinds.filter { $0 == .horizonNotice }.count, 1)
+            XCTAssertEqual(kinds.filter { $0 == .expiry }.count, NotificationBudget.expiryReserve)
+            XCTAssertEqual(kinds.filter { $0 == .doseTime }.count, candidates.filter { $0.kind == .doseTime }.count,
+                           "Without alarms, every dose time in the week needs its notification")
+            let chosenIDs = Set(chosen.map(\.request.identifier))
+            XCTAssertTrue(nearestDoseFollowUps.allSatisfy { chosenIDs.contains($0.request.identifier) },
+                          "The next dose keeps all its backup reminders")
+            XCTAssertEqual(chosen.map(\.fire), chosen.map(\.fire).sorted())
+        }
+    }
 
-        XCTAssertLessThanOrEqual(doseRequests + expiryReserve, 64)
+    func testNotificationBudgetLeavesRoomForRemindersAlreadyPending() {
+        let candidates = busyWeek(alarmsAllowed: true)
+
+        XCTAssertEqual(NotificationBudget.choose(candidates, available: NotificationBudget.limit - 9).count, 55)
+        XCTAssertTrue(NotificationBudget.choose(candidates, available: -3).isEmpty)
     }
 }
 
@@ -41,7 +95,6 @@ final class ArchitectureContractTests: XCTestCase {
     }
 
     func testScannerSurfacesPhotoImportOCRAndCameraErrors() throws {
-        knownIssue(5, "photo loading, OCR, and live scanner start errors are currently discarded")
         let source = try contents("PillBox/Views/AddMedFlow.swift")
 
         XCTAssertFalse(source.contains("try? await item.loadTransferable"))
@@ -49,13 +102,15 @@ final class ArchitectureContractTests: XCTestCase {
         XCTAssertFalse(source.contains("try? scanner.startScanning()"))
     }
 
-    func testCriticalNotificationSoundHasRequiredAuthorizationAndEntitlement() throws {
-        knownIssue(15, "critical sound is configured without critical-alert authorization or entitlement")
+    func testCriticalNotificationSoundOnlyWithRequiredAuthorizationAndEntitlement() throws {
         let reminders = try contents("PillBox/Services/ReminderService.swift")
         let project = try contents("PillBox.xcodeproj/project.pbxproj")
+        let usesCriticalSound = reminders.contains(".defaultCritical") || reminders.contains("criticalSoundNamed")
+        let entitled = reminders.contains(".criticalAlert")
+            && project.contains("com.apple.developer.usernotifications.critical-alerts")
 
-        XCTAssertTrue(reminders.contains(".criticalAlert"), "Authorization must request the critical-alert option")
-        XCTAssertTrue(project.contains("com.apple.developer.usernotifications.critical-alerts"))
+        XCTAssertTrue(!usesCriticalSound || entitled,
+                      "A critical sound needs critical-alert authorization and Apple's Critical Alerts entitlement")
     }
 
     func testProjectContainsWatchApplicationTarget() throws {
@@ -69,14 +124,12 @@ final class ArchitectureContractTests: XCTestCase {
     }
 
     func testInfoMedicationDeletionUsesSharedPastMedicationWorkflow() throws {
-        knownIssue(31, "MedicationDetailView bypasses HealthProfile.recordStopped")
         let source = try contents("PillBox/Views/MedicationDetailView.swift")
 
         XCTAssertTrue(source.contains("HealthProfile.recordStopped(med)"))
     }
 
     func testDoseConfirmationDoesNotClearRemindersAfterAnIgnoredSaveFailure() throws {
-        knownIssue(17, "dose confirmation currently ignores fetch/save errors before clearing reminders")
         let appModel = try contents("PillBox/Services/AppModel.swift")
         let action = try section(
             in: appModel,
@@ -113,7 +166,6 @@ final class ArchitectureContractTests: XCTestCase {
     }
 
     func testProductionPersistenceDoesNotIgnoreContextSaveErrors() throws {
-        knownIssue(28, "multiple production paths still use try? context.save()")
         let enumerator = FileManager.default.enumerator(
             at: repositoryRoot.appendingPathComponent("PillBox"),
             includingPropertiesForKeys: nil
@@ -128,14 +180,12 @@ final class ArchitectureContractTests: XCTestCase {
     }
 
     func testDatabaseInitializationHasARecoverableFailurePath() throws {
-        knownIssue(29, "SwiftData initialization currently terminates the application with fatalError")
         let appModel = try contents("PillBox/Services/AppModel.swift")
 
         XCTAssertFalse(appModel.contains("fatalError("))
     }
 
     func testHealthDataAndLockScreenContentHavePrivacyControls() throws {
-        knownIssue(30, "health profile fields use UserDefaults and notification bodies always reveal medication names")
         let info = try contents("PillBox/Views/InfoView.swift")
         let settings = try contents("PillBox/Views/SettingsView.swift")
         let reminders = try contents("PillBox/Services/ReminderService.swift")
@@ -158,7 +208,6 @@ final class ArchitectureContractTests: XCTestCase {
     }
 
     func testBrandNameIsConsistentInBundleAndCameraPermissionCopy() throws {
-        knownIssue(33, "the bundle and permissions still use PillBox while the UI uses MEDI")
         let project = try contents("PillBox.xcodeproj/project.pbxproj")
 
         XCTAssertTrue(project.contains("INFOPLIST_KEY_CFBundleDisplayName = MEDI;"))
