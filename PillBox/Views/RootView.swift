@@ -41,6 +41,7 @@ struct RootView: View {
                     case .add: AddMedView()
                     case .pillBox: MediPillBoxView()
                     case .meds: InfoView()
+                    case .settings: SettingsView()
                     }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -56,7 +57,6 @@ struct RootView: View {
         .fullScreenCover(item: activeSlot) { slot in
             TakeMedsView(slot: slot)
         }
-        .sheet(isPresented: $router.showSettings) { SettingsView() }
         .sheet(isPresented: $router.showAlerts) { AlertsView() }
         .reportsSaveErrors()
         .task {
@@ -81,7 +81,6 @@ struct RootView: View {
             guard open else { return }
             router.showScanner = false
             router.showAlerts = false
-            router.showSettings = false
             welcomePending = false
             router.tab = .add
         }

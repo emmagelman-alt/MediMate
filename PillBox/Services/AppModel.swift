@@ -31,8 +31,8 @@ enum AppModel {
     }
 }
 
-/// Home, Add (scan a bottle), Pill box and Info in the bottom bar.
-enum AppTab: Hashable { case today, add, pillBox, meds }
+/// Home, Add (scan a bottle), Pill box, Profile and Settings in the bottom bar. `.meds` is the Profile tab.
+enum AppTab: Hashable { case today, add, pillBox, meds, settings }
 
 /// App-wide navigation state, so alarms and notifications can open the right screen.
 @MainActor
@@ -45,7 +45,6 @@ final class AppRouter {
     var activeSlotKey: String?
     var showSnoozeOnOpen = false
     var showScanner = false
-    var showSettings = false
     var showAlerts = false
     /// Sample label to read automatically when the scanner opens (demo and screenshots).
     var scanDemoAsset: String?

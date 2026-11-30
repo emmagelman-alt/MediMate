@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// "07 Info": who the person is, insurance, conditions, allergies, medications, providers,
+/// The Profile tab ("07 Info" in Figma): who the person is, insurance, conditions, allergies, medications, providers,
 /// and pharmacy, in one scrolling page.
 struct InfoView: View {
     @Environment(AppRouter.self) private var router
@@ -39,7 +39,7 @@ struct InfoView: View {
             }
             // Keeps scrolled cards from showing behind the clock and battery.
             .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Medi.backgroundTop) }
-            // Room for the bottom bar, which otherwise covers the last row of the More card (Settings).
+            // Room for the bottom bar, which otherwise covers the last row of the More card (Alerts).
             .contentMargins(.bottom, 80, for: .scrollContent)
             .background(MediBackground())
             .toolbar(.hidden, for: .navigationBar)
@@ -191,17 +191,16 @@ struct InfoView: View {
         }
     }
 
-    /// Not in the Figma frame: the old Info tab's settings and alerts need a home.
+    /// Not in the Figma frame: editing, adding a provider and Alerts need a home. Settings has its own tab.
     private var moreCard: some View {
         InfoCard(title: "More") {
-            Button { editing = true } label: { InfoRow(title: "Edit my info", first: true, chevron: true) }
+            Button { editing = true } label: { InfoRow(title: "Edit my profile", first: true, chevron: true) }
             Button {
                 let p = Prescriber(name: "New provider")
                 context.insert(p)
                 router.medsPath.append(p)
             } label: { InfoRow(title: "Add a provider", chevron: true) }
             Button { router.showAlerts = true } label: { InfoRow(title: "Alerts", chevron: true) }
-            Button { router.showSettings = true } label: { InfoRow(title: "Settings", chevron: true) }
         }
         .buttonStyle(.plain)
     }
@@ -227,7 +226,8 @@ struct InfoView: View {
 }
 
 /// A white Info section: a bold title over rows split by thin lines. Allergies get a black outline.
-private struct InfoCard<Content: View>: View {
+/// Settings uses the same cards.
+struct InfoCard<Content: View>: View {
     let title: String
     var outlined = false
     @ViewBuilder var content: Content
@@ -254,19 +254,46 @@ private struct InfoCard<Content: View>: View {
     }
 }
 
-private struct InfoRow: View {
+/// A row in an Info card: a large title with an optional grey detail line, split from the row above by a thin
+/// line. Settings adds a coloured symbol on the left and a value, status or small pill on the right.
+struct InfoRow<Trailing: View>: View {
     let title: String
     var detail = ""
     var first = false
     var muted = false
     var chevron = false
+    var icon: String?
+    var iconColor: Color = Medi.ink
+    var titleColor: Color?
+    let trailing: Trailing
+
+    init(title: String, detail: String = "", first: Bool = false, muted: Bool = false, chevron: Bool = false,
+         icon: String? = nil, iconColor: Color = Medi.ink, titleColor: Color? = nil,
+         @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
+        self.detail = detail
+        self.first = first
+        self.muted = muted
+        self.chevron = chevron
+        self.icon = icon
+        self.iconColor = iconColor
+        self.titleColor = titleColor
+        self.trailing = trailing()
+    }
 
     var body: some View {
         HStack(spacing: 12) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(iconColor)
+                    .frame(width: 32)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.karla(21, .semibold))
-                    .foregroundStyle(muted ? Medi.inkSecondary : Medi.ink)
+                    .foregroundStyle(titleColor ?? (muted ? Medi.inkSecondary : Medi.ink))
                 if !detail.isEmpty {
                     Text(detail)
                         .font(.karla(17))
@@ -274,18 +301,34 @@ private struct InfoRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            trailing
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Medi.inkSecondary)
             }
         }
-        .padding(.vertical, 14)
-        .overlay(alignment: .top) {
-            if !first { Rectangle().fill(Medi.rule).frame(height: 1.5) }
-        }
+        .infoRowSpacing(first: first)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension InfoRow where Trailing == EmptyView {
+    init(title: String, detail: String = "", first: Bool = false, muted: Bool = false, chevron: Bool = false,
+         icon: String? = nil, iconColor: Color = Medi.ink, titleColor: Color? = nil) {
+        self.init(title: title, detail: detail, first: first, muted: muted, chevron: chevron,
+                  icon: icon, iconColor: iconColor, titleColor: titleColor) { EmptyView() }
+    }
+}
+
+extension View {
+    /// The padding and thin top line of an Info row, for rows built from other controls (a switch, a note).
+    func infoRowSpacing(first: Bool) -> some View {
+        padding(.vertical, 14)
+            .overlay(alignment: .top) {
+                if !first { Rectangle().fill(Medi.rule).frame(height: 1.5) }
+            }
     }
 }
 
@@ -331,7 +374,7 @@ struct InitialsCircle: View {
     }
 }
 
-/// Edits everything on the Info tab that isn't a medication or a provider.
+/// Edits everything on the Profile tab that isn't a medication or a provider.
 struct ProfileEditView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("patientName") private var patientName = ""
@@ -363,7 +406,7 @@ struct ProfileEditView: View {
                 itemSection("Past medications", items: $draft.pastMeds, titleHint: "Medication",
                             detailHint: "When you stopped (optional)", add: "Add a past medication")
             }
-            .navigationTitle("My info")
+            .navigationTitle("My profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

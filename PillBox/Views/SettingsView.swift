@@ -4,12 +4,13 @@ import SwiftData
 import SwiftUI
 import UserNotifications
 
+/// The Settings tab, the fifth item in the bottom bar. Built from the same large white cards and rows as Profile.
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    @AppStorage("patientName") private var patientName = ""
+    @Environment(AppRouter.self) private var router
     @AppStorage("hideMedicationNames") private var hideMedicationNames = false
     @State private var times: [DayPart: Date] = [:]
+    @State private var editingTime: DayPart?
     @State private var alarmState = AlarmManager.shared.authorizationState
     @State private var notificationsOn = false
     @State private var testScheduled = false
@@ -21,116 +22,232 @@ struct SettingsView: View {
     private let subscription = Subscription.shared
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("You") {
-                    TextField("Your name", text: $patientName)
-                }
-
-                Section {
-                    ForEach(DayPart.allCases) { part in
-                        DatePicker(selection: binding(for: part), displayedComponents: .hourAndMinute) {
-                            Label(part.title, systemImage: part.symbol).foregroundStyle(part.color)
-                        }
-                    }
-                } header: {
-                    Text("Reminder times")
-                } footer: {
-                    Text("Meds set to a part of the day remind you at these times. You can also set exact times on any medication.")
-                }
-
-                Section {
-                    statusRow("Lock Screen alarms", on: alarmState == .authorized, detail: "Full-screen, rings on Silent, shows on Apple Watch")
-                    statusRow("Notifications", on: notificationsOn, detail: "Backup reminders until you confirm")
-                    if alarmState != .authorized || !notificationsOn {
-                        Button("Turn on reminders") {
-                            Task {
-                                await ReminderService.shared.requestPermissions()
-                                await refresh()
-                                if alarmState == .denied || !notificationsOn, let url = URL(string: UIApplication.openSettingsURLString) {
-                                    await UIApplication.shared.open(url)
-                                }
-                            }
-                        }
-                    }
-                    Button {
-                        Task {
-                            await ReminderService.shared.scheduleTest(context: context, inSeconds: 60)
-                            testScheduled = true
-                        }
-                    } label: {
-                        Label(testScheduled ? "Test reminder set for 1 minute from now" : "Send a test reminder in 1 minute", systemImage: "alarm")
-                    }
-                } header: {
-                    Text("Reminders")
-                }
-
-                Section {
-                    if subscription.isUnlimited {
-                        Label("MEDI Unlimited is on", systemImage: "checkmark.seal.fill")
-                        Button("Manage subscription") { showManageSubscription = true }
-                    } else {
-                        // More than 3 is possible after a subscription ends, so never show "5 of 3".
-                        LabeledContent("Free medicines used", value: "\(min(meds.count, Subscription.freeMedicationLimit)) of \(Subscription.freeMedicationLimit)")
-                        Button("Get MEDI Unlimited") { showPaywall = true }
-                    }
-                    Button("Restore purchases") {
-                        Task {
-                            restoreMessage = await subscription.restore()
-                                ? "MEDI Unlimited is on."
-                                : "No MEDI Unlimited subscription was found for this Apple Account."
-                        }
-                    }
-                } header: {
-                    Text("MEDI Unlimited")
-                } footer: {
-                    Text("Your first \(Subscription.freeMedicationLimit) medicines are free, always, with every feature. MEDI Unlimited is a monthly subscription for adding more. Medicines you've added keep their alarms either way.")
-                }
-
-                Section {
-                    Toggle("Hide medicine names", isOn: $hideMedicationNames)
-                } header: {
-                    Text("Privacy")
-                } footer: {
-                    Text("Reminders on the Lock Screen and Apple Watch say \"Morning meds\" instead of naming each medicine. Alarms never name them.")
-                }
-
-                Section {
-                    Label("Labels are read on this iPhone. Photos and health details are never uploaded.", systemImage: "lock.shield.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-
-                Section("Demo") {
-                    Button("Load demo medications") {
-                        DemoData.seed(into: context)
-                        dismiss()
-                    }
-                    Button("Delete all data", role: .destructive) { confirmWipe = true }
-                }
+        // Laid out like Home, so the title sits in the same place when switching tabs.
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                HomeHeader(title: "SETTINGS", topInset: geo.safeAreaInsets.top)
+                cards
             }
-            .sheet(isPresented: $showPaywall) { UnlimitedPaywall() }
-            .manageSubscriptionsSheet(isPresented: $showManageSubscription)
-            .alert("Restore purchases", isPresented: Binding(get: { restoreMessage != nil }, set: { if !$0 { restoreMessage = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(restoreMessage ?? "")
-            }
-            .onChange(of: hideMedicationNames) {
-                Task { await ReminderService.shared.rescheduleAll(context: context) }
-            }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .task { await refresh() }
-            .confirmationDialog("Delete all medications and history?", isPresented: $confirmWipe, titleVisibility: .visible) {
-                Button("Delete everything", role: .destructive) {
-                    DemoData.wipe(context)
-                    dismiss()
-                }
-            }
-            .onDisappear { Task { await ReminderService.shared.rescheduleAll(context: context) } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea(edges: .top)
         }
+        .background(MediBackground())
+    }
+
+    private var cards: some View {
+        ScrollView {
+            // No name card: the name is on the Profile tab, under "Edit my profile".
+            VStack(spacing: 20) {
+                reminderTimesCard
+                remindersCard
+                unlimitedCard
+                privacyCard
+                demoCard
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 2)
+            .padding(.bottom, 20)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .sheet(item: $editingTime) { part in
+            ReminderTimeSheet(part: part, time: binding(for: part))
+        }
+        .sheet(isPresented: $showPaywall) { UnlimitedPaywall() }
+        .manageSubscriptionsSheet(isPresented: $showManageSubscription)
+        .alert("Restore purchases", isPresented: Binding(get: { restoreMessage != nil }, set: { if !$0 { restoreMessage = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(restoreMessage ?? "")
+        }
+        .onChange(of: hideMedicationNames) {
+            Task { await ReminderService.shared.rescheduleAll(context: context) }
+        }
+        .task { await refresh() }
+        .confirmationDialog("Delete all medications and history?", isPresented: $confirmWipe, titleVisibility: .visible) {
+            Button("Delete everything", role: .destructive) {
+                DemoData.wipe(context)
+                router.tab = .today
+            }
+        }
+        // Leaving the tab sets the alarms again with any new reminder times.
+        .onDisappear { Task { await ReminderService.shared.rescheduleAll(context: context) } }
+    }
+
+    // MARK: Cards
+
+    private var reminderTimesCard: some View {
+        InfoCard(title: "Reminder times") {
+            note("Meds set to a part of the day remind you at these times. You can also set exact times on any medication.")
+            ForEach(Array(DayPart.allCases.enumerated()), id: \.element) { i, part in
+                Button { editingTime = part } label: {
+                    InfoRow(title: part.title, first: i == 0, icon: part.symbol, iconColor: part.color) {
+                        Text(ClockText.format(minutes: ClockText.minutes(of: binding(for: part).wrappedValue)))
+                            .font(.karla(21, .bold))
+                            .foregroundStyle(Medi.ink)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            // One width for every time, so the four pills line up.
+                            .frame(width: 124)
+                            .padding(.vertical, 10)
+                            .background(Medi.well, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Changes the \(part.title.lowercased()) reminder time")
+            }
+        }
+    }
+
+    private var remindersCard: some View {
+        InfoCard(title: "Reminders") {
+            InfoRow(title: "Lock Screen alarms", detail: "Full-screen, rings on Silent, shows on Apple Watch", first: true) {
+                status(alarmState == .authorized)
+            }
+            InfoRow(title: "Notifications", detail: "Backup reminders until you confirm") {
+                status(notificationsOn)
+            }
+            if alarmState != .authorized || !notificationsOn {
+                MediButton(title: "Turn on reminders", style: .go, width: 280, fontSize: 24) {
+                    Task {
+                        await ReminderService.shared.requestPermissions()
+                        await refresh()
+                        if alarmState == .denied || !notificationsOn, let url = URL(string: UIApplication.openSettingsURLString) {
+                            await UIApplication.shared.open(url)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+            }
+            Button {
+                Task {
+                    await ReminderService.shared.scheduleTest(context: context, inSeconds: 60)
+                    testScheduled = true
+                }
+            } label: {
+                InfoRow(title: "Test reminder", detail: testScheduled ? "Set for 1 minute from now" : "Rings 1 minute after you tap") {
+                    pill(testScheduled ? "Again" : "Send")
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var unlimitedCard: some View {
+        InfoCard(title: "MEDI Unlimited") {
+            note("Your first \(Subscription.freeMedicationLimit) medicines are free, always, with every feature. MEDI Unlimited is a monthly subscription for adding more. Medicines you've added keep their alarms either way.")
+            if subscription.isUnlimited {
+                InfoRow(title: "MEDI Unlimited is on", first: true) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 28))
+                        .foregroundStyle(Medi.addedTick)
+                        .accessibilityHidden(true)
+                }
+                Button { showManageSubscription = true } label: {
+                    InfoRow(title: "Manage subscription", chevron: true)
+                }
+                .buttonStyle(.plain)
+            } else {
+                // More than 3 is possible after a subscription ends, so never show "5 of 3".
+                InfoRow(title: "Free medicines used", first: true) {
+                    Text("\(min(meds.count, Subscription.freeMedicationLimit)) of \(Subscription.freeMedicationLimit)")
+                        .font(.karla(21, .bold))
+                        .foregroundStyle(Medi.ink)
+                }
+                MediButton(title: "Get MEDI Unlimited", style: .go, width: 280, fontSize: 24) { showPaywall = true }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+            }
+            Button {
+                Task {
+                    restoreMessage = await subscription.restore()
+                        ? "MEDI Unlimited is on."
+                        : "No MEDI Unlimited subscription was found for this Apple Account."
+                }
+            } label: {
+                InfoRow(title: "Restore purchases", chevron: true)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var privacyCard: some View {
+        InfoCard(title: "Privacy") {
+            // The explanation runs the full width under the switch, so it isn't squeezed into a narrow column.
+            let hideNote = "Reminders on the Lock Screen and Apple Watch say \"Morning meds\" instead of naming each medicine. Alarms never name them."
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle(isOn: $hideMedicationNames) {
+                    Text("Hide medicine names")
+                        .font(.karla(21, .semibold))
+                        .foregroundStyle(Medi.ink)
+                }
+                .tint(Medi.selected)
+                .accessibilityHint(hideNote)
+                Text(hideNote)
+                    .font(.karla(17))
+                    .foregroundStyle(Medi.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+            }
+            .infoRowSpacing(first: true)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Medi.inkSecondary)
+                    .accessibilityHidden(true)
+                Text("Labels are read on this iPhone. Photos and health details are never uploaded.")
+                    .font(.karla(17))
+                    .foregroundStyle(Medi.inkSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .infoRowSpacing(first: false)
+        }
+    }
+
+    private var demoCard: some View {
+        InfoCard(title: "Demo") {
+            Button {
+                DemoData.seed(into: context)
+                router.tab = .today
+            } label: {
+                InfoRow(title: "Load demo medications", first: true, chevron: true)
+            }
+            .buttonStyle(.plain)
+            Button { confirmWipe = true } label: {
+                InfoRow(title: "Delete all data", titleColor: Medi.danger)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: Pieces
+
+    /// A grey explanation under a card's title.
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.karla(17))
+            .foregroundStyle(Medi.inkSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 6)
+            .padding(.bottom, 4)
+    }
+
+    /// A yellow pill on the right of a row, like Profile's Message button.
+    private func pill(_ title: String) -> some View {
+        Text(title)
+            .font(.karla(17, .bold))
+            .foregroundStyle(Medi.ink)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(Medi.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func status(_ on: Bool) -> some View {
+        Image(systemName: on ? "checkmark.circle.fill" : "xmark.circle.fill")
+            .font(.system(size: 28))
+            .foregroundStyle(on ? Medi.addedTick : Medi.danger)
+            .accessibilityLabel(on ? "On" : "Off")
     }
 
     private func binding(for part: DayPart) -> Binding<Date> {
@@ -143,20 +260,40 @@ struct SettingsView: View {
         )
     }
 
-    private func statusRow(_ title: String, on: Bool, detail: String) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(detail).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Image(systemName: on ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundStyle(on ? .green : .red)
-        }
-    }
-
     private func refresh() async {
         alarmState = AlarmManager.shared.authorizationState
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         notificationsOn = settings.authorizationStatus == .authorized
+    }
+}
+
+/// Picks one reminder time on a large wheel.
+private struct ReminderTimeSheet: View {
+    let part: DayPart
+    @Binding var time: Date
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: part.symbol)
+                    .foregroundStyle(part.color)
+                    .accessibilityHidden(true)
+                Text("\(part.title) reminder")
+                    .foregroundStyle(Medi.ink)
+            }
+            .font(.karla(26, .bold))
+            .accessibilityAddTraits(.isHeader)
+            DatePicker("\(part.title) reminder time", selection: $time, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+            MediButton(title: "Done", style: .go, width: 266, fontSize: 28) { dismiss() }
+        }
+        .padding(.top, 28)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+        .presentationDetents([.height(400)])
+        .presentationBackground(Medi.backgroundTop)
     }
 }

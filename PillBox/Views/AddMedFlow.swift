@@ -835,7 +835,7 @@ enum MedSaver {
                 med.prescriber = p
             }
         }
-        // The label says whose bottle it is: fill in the name on the Info tab if it's still blank.
+        // The label says whose bottle it is: fill in the name on the Profile tab if it's still blank.
         // (A name the person typed themselves is never replaced.)
         let patient = draft.patientName.trimmingCharacters(in: .whitespaces)
         let saved = UserDefaults.standard.string(forKey: "patientName")?.trimmingCharacters(in: .whitespaces) ?? ""

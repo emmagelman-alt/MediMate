@@ -72,7 +72,7 @@ extension Font {
     }
 }
 
-/// The bottom bar: Home, Add meds, Pill box, Info.
+/// The bottom bar: Home, Add meds, Pill box, Profile, Settings.
 struct MediTabBar: View {
     @Binding var tab: AppTab
     /// On the onboarding Home (no medications yet) a glowing green ring shows which + to tap, so
@@ -87,7 +87,8 @@ struct MediTabBar: View {
                 .anchorPreference(key: AddTabBoundsKey.self, value: .bounds) { $0 }
                 .accessibilityHint(highlightAdd ? "Start here to scan your first medication" : "")
             item("grid", label: "Pill box", selected: tab == .pillBox) { tab = .pillBox }
-            item("info", label: "Info", selected: tab == .meds) { tab = .meds }
+            item("profile", label: "Profile", selected: tab == .meds) { tab = .meds }
+            item("settings", label: "Settings", selected: tab == .settings) { tab = .settings }
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)
@@ -286,10 +287,11 @@ struct WelcomeView: View {
 
 /// "DAILY PILL SUMMARY" title at the top of Home.
 struct HomeHeader: View {
+    var title = "DAILY PILL SUMMARY"
     var topInset: CGFloat
 
     var body: some View {
-        Text("DAILY PILL SUMMARY")
+        Text(title)
             .font(.karla(35, .medium))
             .foregroundStyle(Medi.ink)
             .multilineTextAlignment(.center)

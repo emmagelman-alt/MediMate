@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// The person's own health details for the Info tab. Kept on the phone only.
+/// The person's own health details for the Profile tab. Kept on the phone only.
 /// (The name stays in `patientName`, which Settings and the refill message also use.)
 struct HealthProfile: Codable, Equatable {
     struct Item: Codable, Hashable, Identifiable {

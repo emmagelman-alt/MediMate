@@ -29,9 +29,9 @@ Open `DU-HACKSGIVING/PillBox.xcodeproj` in Xcode. That's the finished app.
 1. In the bar at the top of Xcode, choose the **PillBox** scheme and an iPhone simulator on iOS 26, such as iPhone 17.
 2. Press **Run** (⌘R). The simulator doesn't need any signing changes.
 3. The app opens on the MEDI welcome screen. Tap **START**, then allow alarms and notifications.
-4. **Load the demo:** open the **Info** tab (ⓘ in the bottom bar), scroll to **More → Settings**, then tap **Demo → Load demo medications**. This adds made-up medicines, dose history and a health profile.
+4. **Load the demo:** open the **Settings** tab (the gear at the right end of the bottom bar), then tap **Demo → Load demo medications**. This adds made-up medicines, dose history and a health profile.
 5. **Try a scan:** the simulator has no camera, so tap **+**, then **Try a sample label**. The label slides past as if the bottle were turning, and the fields turn green one by one. The photo button also lets you pick up to 10 photos, such as the images in `design/sample-labels/`.
-6. **Try a reminder:** in **Settings**, tap **Send a test reminder in 1 minute**, then lock the simulator (**Device → Lock**, or ⌘L).
+6. **Try a reminder:** in the **Settings** tab, tap **Send a test reminder in 1 minute**, then lock the simulator (**Device → Lock**, or ⌘L).
 
 > **Alarm buttons in the simulator:** Xcode signs simulator apps without a team, and iOS 26 ignores alarm buttons (**Taken**, slide to stop) from an app with no team. So the PillBox scheme runs `Tools/sign-simulator-build.sh` after each build, which re-signs the app with an Apple Development certificate for the project's team. If you aren't on that team, the build still works, but those two buttons do nothing in the simulator. To fix that, set **Team** to your own (see the next section) and run once on a phone so Xcode creates your certificate, or just test the alarm on a phone.
 
@@ -65,7 +65,7 @@ Open `original-app-no-edits/PillBox.xcodeproj` and run it the same way. It has t
    - Each detail turns green as it's found: name, dosage, time, expiration date and provider.
    - It also keeps:
      - the quantity, refills, Rx number and pharmacy
-     - the patient's name, which fills in your name on the Info tab if it's empty
+     - the patient's name, which fills in your name on the Profile tab if it's empty
      - the pill's description: shape, score line, colour and imprint
    - **The provider:** it's found under the full or shortened wordings pharmacies print (PRESCRIBER, PRSCRBR, PRESCR, PRES, DR., PRESCRIBED BY), even when the name is on the next line or written "LAST, FIRST MD". Nurse practitioners and physician assistants keep their title (for example "Ann Lee, NP") instead of getting "Dr.".
    - **Voting:** the camera reads the label many times a second, and any one reading can be off (glare, a curved label, text behind the bottle). So each reading votes, and a detail only turns green once two readings agree. A later majority can still correct it.
@@ -94,7 +94,8 @@ Open `original-app-no-edits/PillBox.xcodeproj` and run it the same way. It has t
    - **Snooze** makes you pick a time later the same day, inside the same part of the day: a morning dose can't be pushed past 11:59 AM. There's no way to dismiss the reminder for good.
 5. **Expiration warnings** go out 1 month, 2 weeks and 1 week before each bottle's date, and on the day itself. Expired bottles get a red warning that asks you to scan your new bottle.
 6. **Refill requests.** When a bottle is expiring or running low, MEDI writes a refill request with the Rx number, and you send it by text or email, adding the recipient yourself.
-7. **Info tab.**
+7. **Profile tab** (called Info in the Figma design; the tab shows a person icon).
+   - Your name and birthday are edited here with **Edit my profile**. Settings no longer has a name field.
    - Your health summary in one place: insurance, conditions, allergies, current and past medications, providers and pharmacy.
    - Each provider has a **Message** button. It writes the refill request for whichever of their medications needs it most and opens it as a text or email.
    - Tap any section to edit it. A medication you delete from the pill box moves to Past medications.
@@ -108,13 +109,13 @@ The team redesigned the app in Figma, in the section "Main tabs UPDATED", and re
 **Built from Figma:**
 - the welcome screen
 - Home, empty and with medications
-- the bottom bar: Home, +, Pill box, Info
+- the bottom bar: Home, +, Pill box, Info. On November 30 the Info tab became Profile, with a person-in-a-circle icon instead of the ⓘ, and a fifth tab, Settings (a gear), was added. Both icons are drawn to match the others, and neither change is in the Figma frame.
 - the add flow: "take scan page", "confirm info page" and the "added" screen
 - the pill box: "pillbox base", the expiring version and "pill specific view"
 - Info ("07 Info")
 
 **Other screens:**
-- The Info tab adds a **More** card at the bottom for Settings, Alerts, editing your info and adding a provider. It isn't in the Figma frame.
+- The Profile tab adds a **More** card at the bottom for Alerts, editing your profile and adding a provider. It isn't in the Figma frame.
 - The take-medication, snooze, settings, provider and refill-message screens keep the first design's layout, in the new colours.
 
 **Colours:** from the Figma section "Color pallete":
@@ -161,7 +162,7 @@ The app opens straight to any screen when launched with `-screen <name>`: `pillb
 |--------|--------------|
 | `PillBox/Models` | SwiftData models: `Medication` (schedule), `Bottle` (one label, own expiration), `Prescriber`, `DoseLog` |
 | `PillBox/Logic` | `Schedule.swift` (dose times, parts of the day, hours-apart rules, snooze limits), `NotificationBudget.swift` (which reminders fit in iOS's 64), `Expiry.swift`, `LabelReader.swift` (Vision), `LabelParser.swift` (turns label text into fields), `ScanSession.swift` (votes across camera readings and photos), `KnownDrugs.swift` (drug names and misread correction) |
-| `PillBox/Services` | `ReminderService.swift` (a week of AlarmKit alarms, backup notifications, expiration warnings, alarm buttons), `AppModel.swift` (navigation, mark taken, snooze), `SaveErrors.swift` (saving, and the "Couldn't save" message), `HealthProfileStore.swift` (the Info tab's health details, in a protected file), `Subscription.swift` (MEDI Unlimited: 3 free medicines, the $3.99/month StoreKit subscription) |
+| `PillBox/Services` | `ReminderService.swift` (a week of AlarmKit alarms, backup notifications, expiration warnings, alarm buttons), `AppModel.swift` (navigation, mark taken, snooze), `SaveErrors.swift` (saving, and the "Couldn't save" message), `HealthProfileStore.swift` (the Profile tab's health details, in a protected file), `Subscription.swift` (MEDI Unlimited: 3 free medicines, the $3.99/month StoreKit subscription) |
 | `PillBox/Views` | One file per screen. `MediDesign.swift` holds the MEDI colours, bottom bar and onboarding sun. `UnlimitedPaywall.swift` is the MEDI Unlimited offer |
 | `Config` | `PillBox-Info.plist`, and `MEDI.storekit`, the StoreKit test file the PillBox scheme uses when run from Xcode |
 | `PillBox/Demo` | Demo data and the sample label text |

@@ -110,7 +110,7 @@ struct MedDetailCard: View {
         .confirmationDialog("Delete \(med.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { delete() }
         } message: {
-            Text("This removes it from your pill box, stops its reminders and lists it under Past medications on the Info tab.")
+            Text("This removes it from your pill box, stops its reminders and lists it under Past medications on the Profile tab.")
         }
         .refillComposer($contact)
     }

@@ -163,7 +163,7 @@ enum ScreenRoutes {
             router.showScanner = true
         case "take": if let s = nextSlot { router.openTakeScreen(slotKey: s.key) }
         case "snooze": if let s = nextSlot { router.openTakeScreen(slotKey: s.key, snooze: true) }
-        case "settings": router.showSettings = true
+        case "settings": router.tab = .settings
         case "empty": DemoData.wipe(context)
         default: break
         }

@@ -1,5 +1,5 @@
 {
-  "images" : [ { "filename" : "info-on.svg", "idiom" : "universal" } ],
+  "images" : [ { "filename" : "settings-on.svg", "idiom" : "universal" } ],
   "info" : { "author" : "xcode", "version" : 1 },
   "properties" : { "preserves-vector-representation" : true }
 }
