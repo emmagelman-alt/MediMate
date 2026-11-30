@@ -6,6 +6,10 @@
 # alarm's Taken button and "slide to stop" do nothing in the simulator.
 # Builds for a real iPhone are already signed with the team and skip this.
 #
+# When building for testing, the unit test bundle sits inside the app (PlugIns/).
+# It is signed with the same certificate first: if the app has the team's
+# signature and the test bundle doesn't, iOS kills the app before the tests start.
+#
 # The PillBox scheme runs this after every build (Build post-action).
 
 [ "$PLATFORM_NAME" = "iphonesimulator" ] || exit 0
@@ -30,6 +34,15 @@ if [ -z "$IDENTITY" ]; then
   exit 0
 fi
 
+# Inside out: test bundles (only present when building for testing), then the
+# app's own libraries, then the app, so each signature covers the final contents.
+for BUNDLE in "$APP"/PlugIns/*.xctest; do
+  [ -d "$BUNDLE" ] || continue
+  for LIB in "$BUNDLE"/Frameworks/*.dylib "$BUNDLE"/Frameworks/*.framework; do
+    [ -e "$LIB" ] && codesign --force --sign "$IDENTITY" --timestamp=none "$LIB"
+  done
+  codesign --force --sign "$IDENTITY" --timestamp=none "$BUNDLE"
+done
 for LIB in "$APP"/*.dylib; do
   [ -f "$LIB" ] && codesign --force --sign "$IDENTITY" --timestamp=none "$LIB"
 done

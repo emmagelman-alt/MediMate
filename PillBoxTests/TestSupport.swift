@@ -4,9 +4,12 @@ import XCTest
 @testable import PillBox
 
 enum TestSupport {
+    /// A wall-clock date in the device's own time zone. The app works out days, parts of the day and
+    /// expiry in `Calendar.current`, so test dates must use the same zone. A fixed zone would put
+    /// "midnight on the 23rd" on the 22nd on a device set to a time zone west of it.
     static func date(_ year: Int, _ month: Int, _ day: Int, hour: Int = 0, minute: Int = 0) -> Date {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        calendar.timeZone = .current
         return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
     }
 
