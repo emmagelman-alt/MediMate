@@ -86,7 +86,7 @@ final class SubscriptionTests: XCTestCase {
         defer { session.clearTransactions() }
         let product = try await testProduct()
 
-        XCTAssertEqual(product.price, Decimal(string: "3.99"))
+        XCTAssertEqual(product.price, Decimal(string: "2.99"))
         XCTAssertEqual(product.displayName, "MEDI Unlimited")
         XCTAssertEqual(product.subscription?.subscriptionPeriod.unit, .month)
         XCTAssertEqual(product.subscription?.subscriptionPeriod.value, 1)
