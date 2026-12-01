@@ -42,7 +42,10 @@ struct SettingsView: View {
                 remindersCard
                 unlimitedCard
                 privacyCard
+                aboutCard
+                #if DEBUG
                 demoCard
+                #endif
             }
             .padding(.horizontal, 20)
             .padding(.top, 2)
@@ -51,8 +54,9 @@ struct SettingsView: View {
         .scrollDismissesKeyboard(.interactively)
         .sheet(item: $editingTime) { part in
             ReminderTimeSheet(part: part, time: binding(for: part))
+                .mediTextSizeLimit()
         }
-        .sheet(isPresented: $showPaywall) { UnlimitedPaywall() }
+        .sheet(isPresented: $showPaywall) { UnlimitedPaywall().mediTextSizeLimit() }
         .manageSubscriptionsSheet(isPresented: $showManageSubscription)
         .alert("Restore purchases", isPresented: Binding(get: { restoreMessage != nil }, set: { if !$0 { restoreMessage = nil } })) {
             Button("OK", role: .cancel) {}
@@ -88,7 +92,7 @@ struct SettingsView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                             // One width for every time, so the four pills line up.
-                            .frame(width: 124)
+                            .frame(minWidth: 124)
                             .padding(.vertical, 10)
                             .background(Medi.well, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
@@ -101,10 +105,10 @@ struct SettingsView: View {
 
     private var remindersCard: some View {
         InfoCard(title: "Reminders") {
-            InfoRow(title: "Lock Screen alarms", detail: "Full-screen, rings on Silent, shows on Apple Watch", first: true) {
+            InfoRow(title: "Lock Screen alarms", detail: "Full-screen, rings on Silent, shows on Apple Watch", first: true, compactTrailing: true) {
                 status(alarmState == .authorized)
             }
-            InfoRow(title: "Notifications", detail: "Backup reminders until you confirm") {
+            InfoRow(title: "Notifications", detail: "Backup reminders until you confirm", compactTrailing: true) {
                 status(notificationsOn)
             }
             if alarmState != .authorized || !notificationsOn {
@@ -138,7 +142,7 @@ struct SettingsView: View {
         InfoCard(title: "MEDI Unlimited") {
             note("Your first \(Subscription.freeMedicationLimit) medicines are free, always, with every feature. MEDI Unlimited is a monthly subscription for adding more. Medicines you've added keep their alarms either way.")
             if subscription.isUnlimited {
-                InfoRow(title: "MEDI Unlimited is on", first: true) {
+                InfoRow(title: "MEDI Unlimited is on", first: true, compactTrailing: true) {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.system(size: 28))
                         .foregroundStyle(Medi.addedTick)
@@ -202,9 +206,29 @@ struct SettingsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .infoRowSpacing(first: false)
+            Button { confirmWipe = true } label: {
+                InfoRow(title: "Delete all data", detail: "Medicines, history and profile", titleColor: Medi.danger)
+            }
+            .buttonStyle(.plain)
         }
     }
 
+    private var aboutCard: some View {
+        InfoCard(title: "About MEDI") {
+            note(Medi.disclaimer)
+            link("Privacy policy", to: Subscription.privacyPolicyURL, first: true)
+            link("Help and support", to: Subscription.supportURL)
+            link("Terms of use", to: Subscription.termsOfUseURL)
+            InfoRow(title: "Version") {
+                Text(Self.version)
+                    .font(.karla(19))
+                    .foregroundStyle(Medi.inkSecondary)
+            }
+        }
+    }
+
+    #if DEBUG
+    /// Developer tools for demos and screenshots. Left out of the App Store build.
     private var demoCard: some View {
         InfoCard(title: "Demo") {
             Button {
@@ -214,12 +238,9 @@ struct SettingsView: View {
                 InfoRow(title: "Load demo medications", first: true, chevron: true)
             }
             .buttonStyle(.plain)
-            Button { confirmWipe = true } label: {
-                InfoRow(title: "Delete all data", titleColor: Medi.danger)
-            }
-            .buttonStyle(.plain)
         }
     }
+    #endif
 
     // MARK: Pieces
 
@@ -241,6 +262,28 @@ struct SettingsView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .background(Medi.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// A row that opens a web page in Safari.
+    private func link(_ title: String, to url: URL, first: Bool = false) -> some View {
+        Link(destination: url) {
+            InfoRow(title: title, first: first, compactTrailing: true) {
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Medi.inkSecondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens in Safari")
+    }
+
+    /// "1.0 (1)", from the app's Info.plist.
+    private static var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(short) (\(build))"
     }
 
     private func status(_ on: Bool) -> some View {

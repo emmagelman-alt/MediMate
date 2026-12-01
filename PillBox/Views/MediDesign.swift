@@ -36,6 +36,18 @@ enum Medi {
     static let sunArm = Color(hex: 0xF99606)
     /// Top of every screen's background, fading to white.
     static let backgroundTop = Color(hex: 0xFFEEEB)
+
+    /// Shown on the welcome screen and in Settings → About. MEDI reminds; it doesn't advise.
+    static let disclaimer = "MEDI is a reminder tool, not medical advice. Always check details against your label, and ask your pharmacist or doctor if you're unsure."
+}
+
+extension View {
+    /// Text grows with the iPhone's Text Size setting up to the first accessibility size. Past that, the
+    /// large-type cards and the pill box no longer fit on an iPhone screen. Sheets and full-screen covers
+    /// don't inherit this from the app, so each one applies it too.
+    func mediTextSizeLimit() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
 }
 
 /// Every MEDI screen's background: soft pink at the top fading to white.
@@ -61,13 +73,18 @@ extension View {
 
 extension Font {
     /// The design's typeface, Karla (bundled in PillBox/Fonts). Falls back to the system font if it can't load.
+    /// Sizes are the design's at the default text size and grow with the iPhone's Text Size setting. Large
+    /// titles grow more gently than body text, the way Apple's own text styles do.
     static func karla(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         let name = weight == .bold ? "Karla-Bold"
             : weight == .semibold ? "Karla-SemiBold"
             : weight == .medium ? "Karla-Medium"
             : "Karla-Regular"
-        if UIFont(name: name, size: size) != nil { return .custom(name, fixedSize: size) }
-        if UIFont(name: "Karla-Regular", size: size) != nil { return .custom("Karla-Regular", fixedSize: size).weight(weight) }
+        let style: Font.TextStyle = size >= 30 ? .largeTitle : size >= 24 ? .title : size >= 20 ? .title3 : .body
+        if UIFont(name: name, size: size) != nil { return .custom(name, size: size, relativeTo: style) }
+        if UIFont(name: "Karla-Regular", size: size) != nil {
+            return .custom("Karla-Regular", size: size, relativeTo: style).weight(weight)
+        }
         return .system(size: size, weight: weight)
     }
 }
@@ -242,6 +259,8 @@ struct DesignCanvas<Content: View>: View {
                 .scaleEffect(scale)
                 .frame(width: geo.size.width, height: geo.size.height)
         }
+        // A drawn, fixed layout: its text stays at the design's size (it's already large) so nothing overlaps.
+        .dynamicTypeSize(.large)
         .ignoresSafeArea()
     }
 }
@@ -279,6 +298,14 @@ struct WelcomeView: View {
                 }
                 .buttonStyle(.plain)
                 .offset(x: 64, y: 653)
+
+                Text(Medi.disclaimer)
+                    .font(.karla(16))
+                    .foregroundStyle(Medi.inkSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 330)
+                    .offset(x: 36, y: 730)
             }
         }
         .background(MediBackground())
@@ -343,9 +370,13 @@ struct DateBar: View {
         let selected = offset == 0
         return Button { move(by: offset) } label: {
             VStack(spacing: 6) {
-                Text(date.formatted(.dateTime.weekday(selected ? .wide : .abbreviated)))
-                    .font(selected ? .karla(20, .bold) : .karla(17, .medium))
-                    .foregroundStyle(Medi.ink)
+                // The selected day's full name, or "Mon" when large text leaves no room for "Monday".
+                ViewThatFits(in: .horizontal) {
+                    if selected { Text(date.formatted(.dateTime.weekday(.wide))) }
+                    Text(date.formatted(.dateTime.weekday(.abbreviated)))
+                }
+                .font(selected ? .karla(20, .bold) : .karla(17, .medium))
+                .foregroundStyle(Medi.ink)
                 Text(date.formatted(.dateTime.day()))
                     .font(selected ? .karla(36, .bold) : .karla(24, .semibold))
                     .foregroundStyle(selected ? .white : Medi.ink)

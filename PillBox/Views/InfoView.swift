@@ -47,12 +47,13 @@ struct InfoView: View {
             .navigationDestination(for: Prescriber.self) { PrescriberEditView(prescriber: $0) }
             .navigationDestination(for: PrescriberMessage.self) { PrescriberMessageView(message: $0) }
         }
-        .sheet(isPresented: $editing) { ProfileEditView() }
+        .sheet(isPresented: $editing) { ProfileEditView().mediTextSizeLimit() }
         .refillComposer($contact)
         .fullScreenCover(item: $selectedMed) { med in
             MedDetailCard(med: med)
                 .presentationBackground(.ultraThinMaterial)
                 .reportsSaveErrors()
+                .mediTextSizeLimit()
         }
     }
 
@@ -265,10 +266,12 @@ struct InfoRow<Trailing: View>: View {
     var icon: String?
     var iconColor: Color = Medi.ink
     var titleColor: Color?
+    /// The trailing view is a small icon, so it stays beside the title even at the largest text sizes.
+    var compactTrailing = false
     let trailing: Trailing
 
     init(title: String, detail: String = "", first: Bool = false, muted: Bool = false, chevron: Bool = false,
-         icon: String? = nil, iconColor: Color = Medi.ink, titleColor: Color? = nil,
+         icon: String? = nil, iconColor: Color = Medi.ink, titleColor: Color? = nil, compactTrailing: Bool = false,
          @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.detail = detail
@@ -278,39 +281,51 @@ struct InfoRow<Trailing: View>: View {
         self.icon = icon
         self.iconColor = iconColor
         self.titleColor = titleColor
+        self.compactTrailing = compactTrailing
         self.trailing = trailing()
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 12) {
-            if let icon {
-                Image(systemName: icon)
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(iconColor)
-                    .frame(width: 32)
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.karla(21, .semibold))
-                    .foregroundStyle(titleColor ?? (muted ? Medi.inkSecondary : Medi.ink))
-                if !detail.isEmpty {
-                    Text(detail)
-                        .font(.karla(17))
-                        .foregroundStyle(Medi.inkSecondary)
+        // At the accessibility text sizes the trailing control moves under the title, so long words
+        // like "Afternoon" aren't broken across lines.
+        let stacked = typeSize.isAccessibilitySize && !compactTrailing && Trailing.self != EmptyView.self
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            HStack(spacing: 12) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(iconColor)
+                        .frame(width: 32)
+                        .accessibilityHidden(true)
                 }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.karla(21, .semibold))
+                        .foregroundStyle(titleColor ?? (muted ? Medi.inkSecondary : Medi.ink))
+                    if !detail.isEmpty {
+                        Text(detail)
+                            .font(.karla(17))
+                            .foregroundStyle(Medi.inkSecondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if stacked, chevron { chevronImage }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             trailing
-            if chevron {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Medi.inkSecondary)
-            }
+            if !stacked, chevron { chevronImage }
         }
         .infoRowSpacing(first: first)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var chevronImage: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(Medi.inkSecondary)
     }
 }
 

@@ -9,11 +9,16 @@ enum AppModel {
     @MainActor static private(set) var storeError: String?
 
     @MainActor static let container: ModelContainer = {
-        let schema = Schema([Medication.self, Bottle.self, Prescriber.self, DoseLog.self])
+        let schema = Schema(versionedSchema: MediSchemaV1.self)
+        #if DEBUG
+        // Screenshots run on an empty, throwaway store. The App Store build ignores this.
         let inMemory = ProcessInfo.processInfo.arguments.contains("-inMemory")
+        #else
+        let inMemory = false
+        #endif
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory)
         do {
-            return try ModelContainer(for: schema, configurations: config)
+            return try ModelContainer(for: schema, migrationPlan: MediMigrationPlan.self, configurations: config)
         } catch {
             Logger(subsystem: "com.emmagelman.PillBox", category: "storage")
                 .fault("Could not open the saved medicines: \(error.localizedDescription, privacy: .public)")
@@ -24,10 +29,15 @@ enum AppModel {
         }
     }()
 
+    /// `-screen <name>` opens straight to one screen, for screenshots. Debug builds only.
     static var launchScreen: String? {
+        #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-screen"), i + 1 < args.count else { return nil }
         return args[i + 1]
+        #else
+        return nil
+        #endif
     }
 }
 

@@ -18,6 +18,8 @@ final class Subscription {
     /// Linked from the paywall, as Apple's guideline 3.1.2 requires.
     static let termsOfUseURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
     static let privacyPolicyURL = URL(string: "https://emmagelman-alt.github.io/15-113-portoflio/medi/privacy.html")!
+    /// The Support URL given to App Store Connect, also linked from Settings → About.
+    static let supportURL = URL(string: "https://emmagelman-alt.github.io/15-113-portoflio/medi/support.html")!
 
     /// Whether MEDI Unlimited is active. Remembered between launches, so it holds before StoreKit answers
     /// and on an iPhone without signal.

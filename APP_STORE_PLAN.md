@@ -91,14 +91,14 @@ Still to check on a real iPhone: that AlarmKit accepts a full week of alarms (ab
 ## Phase 3: App Store requirements (Claude, about 3–4 days)
 
 - [ ] **Final identity:** bundle ID `com.emmagelman.medi`, new team, version 1.0 (1). The name (MEDI) is done.
-- [ ] **Privacy manifest** (`PrivacyInfo.xcprivacy`): no tracking, no data collected, and the UserDefaults reason code CA92.1. Without it, App Store Connect flags the upload.
-- [ ] **Export compliance:** add `ITSAppUsesNonExemptEncryption = NO` to Info.plist, so uploads don't stop to ask.
-- [ ] **Hide developer tools in release builds:** the Demo section, `-screen`, `-seedDemoData` and `-inMemory` go behind `#if DEBUG`. Keep **Send a test reminder** for users. Rename **Try a sample label** to "Try an example label", so reviewers and new users can try scanning without a bottle.
-- [ ] **Medical disclaimer** on the welcome screen and in Settings: MEDI is a reminder tool, not medical advice; check every detail against your label and ask your pharmacist.
-- [ ] **Privacy policy and support pages** on your portfolio site (`medi/privacy.html`, `medi/support.html`), linked from Settings. [Apple requires](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy/) the policy in the listing and inside the app.
-- [ ] **A versioned database.** A SwiftData `VersionedSchema` and migration plan before release, so future updates can't wipe people's medicines.
-- [ ] **Accessibility.** Karla text that grows with the iPhone's text size, VoiceOver labels for the pill box and take screen, and colour contrast checks. Many people who take daily medicine are older adults.
-- [ ] **iPad check.** iPhone-only apps still run on iPads, and Apple's guidelines expect them to work there. Run it once in an iPad simulator.
+- [x] **Privacy manifest** (`PillBox/PrivacyInfo.xcprivacy`): no tracking, no data collected, and the UserDefaults reason code CA92.1. Without it, App Store Connect flags the upload. Checked: it's in the built app.
+- [x] **Export compliance:** `ITSAppUsesNonExemptEncryption = NO` is in `Config/PillBox-Info.plist`, so uploads don't stop to ask.
+- [x] **Hide developer tools in release builds:** the Demo card's **Load demo medications**, `-screen`, `-seedDemoData` and `-inMemory` are behind `#if DEBUG`. Checked with a Release build: it ignores all three options, and the demo loader isn't in it. **Test reminder** stays for users, and **Delete all data** moved to Settings → Privacy (it now clears the name too). **Try a sample label** is now **Try an example label**, so reviewers and new users can try scanning without a bottle.
+- [x] **Medical disclaimer** under START on the welcome screen and in the new **Settings → About MEDI** card (`Medi.disclaimer`), which also links the privacy policy, support page and terms of use and shows the version.
+- [ ] **Privacy policy and support pages** on your portfolio site (`medi/privacy.html`, `medi/support.html`), linked from Settings. Written, linked from the app, with emma.gelman@icloud.com as the contact. Still to do: push the portfolio so they go live. [Apple requires](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy/) the policy in the listing and inside the app.
+- [x] **A versioned database.** `MediSchemaV1` and `MediMigrationPlan` (`PillBox/Models/MediSchema.swift`) open the store. `SchemaTests` checks that a store saved by an earlier, unversioned build still opens with everything in it. The file explains how to add V2.
+- [x] **Accessibility.** Karla text now grows with the iPhone's Text Size setting, up to the first accessibility size (`mediTextSizeLimit()`, also applied to every sheet, since sheets don't inherit it). Checked Home, Pill box, Profile, Settings and the take screen at the largest sizes: Settings rows put the control under the title, and the take screen's header wraps. The welcome screen keeps its drawn size. VoiceOver: the take screen reads its header as one heading and each medicine as one item, and the pill box card closes with the two-finger scrub. Colour contrast not yet measured.
+- [x] **iPad check.** Ran on the iPad Air 11-inch simulator in iPhone compatibility mode: welcome, the permission prompt and Home all work.
 
 ## Phase 3b: the subscription (Claude, about 3–4 days)
 
@@ -118,7 +118,7 @@ Still to check on a real iPhone: that AlarmKit accepts a full week of alarms (ab
 - [x] **Tests** for the limit (`SubscriptionTests`), and for buying, expiring and refunding through the StoreKit test file.
 - [ ] **Run the two StoreKit tests from Xcode** (Product → Test). Since iOS 26.5 the simulator won't load a StoreKit test file when tests run from Terminal with `xcodebuild` ([Apple forums](https://developer.apple.com/forums/thread/826971)), so there they skip instead of failing.
 - [ ] **A review screenshot of the paywall** for the App Store Connect product from Phase 1. Until that product exists, the paywall shows "Subscription Unavailable" outside Xcode.
-- [ ] **The privacy policy page** the paywall links to (`medi/privacy.html`, Phase 3) has to exist before review.
+- [ ] **The privacy policy page** the paywall links to (`medi/privacy.html`, Phase 3) has to be live before review. It's written; it goes live when the portfolio is pushed.
 
 ## Phase 4: testing
 
@@ -197,7 +197,7 @@ Still to check on a real iPhone: that AlarmKit accepts a full week of alarms (ab
   - No account is needed. The subscription can be tested with App Review's own sandbox account.
   - The first 3 medicines are free with every feature. The subscription only allows adding more. Alarms for medicines already added keep working without it.
   - To try scanning without a bottle, tap **+ → Try an example label**. Attach the example label images too.
-  - To hear an alarm: **Info → More → Settings → Send a test reminder in 1 minute**, then lock the phone.
+  - To hear an alarm: open the **Settings** tab and tap **Test reminder**, then lock the phone. It rings a minute later.
   - Why AlarmKit: a medication alarm has to ring through Silent and Focus.
   - All data stays on the device. Nothing is sent anywhere except a refill text or email that the person sends themselves.
 

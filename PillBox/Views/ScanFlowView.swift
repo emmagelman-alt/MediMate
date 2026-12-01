@@ -91,7 +91,7 @@ struct ScanFlowView: View {
                             }
                         }
                     } label: {
-                        Label("Try a sample label", systemImage: "sparkles").font(.subheadline.weight(.semibold))
+                        Label("Try an example label", systemImage: "sparkles").font(.subheadline.weight(.semibold))
                     }
                     Button("Enter details by hand") { step = .review(MedDraft(parsed: ParsedLabel()), nil) }
                         .font(.subheadline)

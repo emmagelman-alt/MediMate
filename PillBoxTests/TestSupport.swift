@@ -20,9 +20,10 @@ enum TestSupport {
 
     @MainActor
     static func inMemoryContainer() throws -> ModelContainer {
-        let schema = Schema([Medication.self, Bottle.self, Prescriber.self, DoseLog.self])
+        // The same versioned schema and migration plan the app opens its store with.
+        let schema = Schema(versionedSchema: MediSchemaV1.self)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
-        return try ModelContainer(for: schema, configurations: configuration)
+        return try ModelContainer(for: schema, migrationPlan: MediMigrationPlan.self, configurations: configuration)
     }
 }
 

@@ -56,8 +56,9 @@ struct RootView: View {
         }
         .fullScreenCover(item: activeSlot) { slot in
             TakeMedsView(slot: slot)
+                .mediTextSizeLimit()
         }
-        .sheet(isPresented: $router.showAlerts) { AlertsView() }
+        .sheet(isPresented: $router.showAlerts) { AlertsView().mediTextSizeLimit() }
         .reportsSaveErrors()
         .task {
             SavedDataFixes.run(context: context)

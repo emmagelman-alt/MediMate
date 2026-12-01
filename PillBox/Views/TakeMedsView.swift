@@ -23,6 +23,7 @@ struct TakeMedsView: View {
                         .frame(width: 88, height: 88)
                         .background(.white.opacity(0.22), in: Circle())
                         .symbolEffect(.pulse, options: .repeating, isActive: !confirmed)
+                        .accessibilityHidden(true)
                     Text("Time for your").font(.title3.weight(.medium))
                     Text(slot.title).font(.system(size: 38, weight: .bold, design: .rounded))
                     Text("\(slot.timeText) · \(slot.date.formatted(.dateTime.weekday(.wide).month().day()))")
@@ -30,7 +31,14 @@ struct TakeMedsView: View {
                         .opacity(0.9)
                 }
                 .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                // At large text sizes the header wraps instead of being cut off; the list of meds scrolls.
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 20)
                 .padding(.top, 24)
+                // VoiceOver reads "Time for your Evening meds, 6:00 PM, Monday, November 30" as one heading.
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
 
                 ScrollView {
                     VStack(spacing: 10) {
@@ -48,6 +56,8 @@ struct TakeMedsView: View {
                                 Spacer()
                             }
                             .padding(14)
+                            // One VoiceOver stop per medicine: name, dose and instructions together.
+                            .accessibilityElement(children: .combine)
                             .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                             .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
                         }
@@ -78,6 +88,7 @@ struct TakeMedsView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
@@ -86,7 +97,7 @@ struct TakeMedsView: View {
         .interactiveDismissDisabled()
         .reportsSaveErrors()
         .sensoryFeedback(.success, trigger: confirmed)
-        .sheet(isPresented: $showSnooze) { SnoozeSheet(slot: slot) }
+        .sheet(isPresented: $showSnooze) { SnoozeSheet(slot: slot).mediTextSizeLimit() }
         .onAppear {
             if router.showSnoozeOnOpen { showSnooze = true; router.showSnoozeOnOpen = false }
         }

@@ -41,7 +41,7 @@ struct AddMedView: View {
         }
         .transition(.opacity)
         .background(MediBackground())
-        .sheet(isPresented: $showPaywall) { UnlimitedPaywall(onUnlocked: add) }
+        .sheet(isPresented: $showPaywall) { UnlimitedPaywall(onUnlocked: add).mediTextSizeLimit() }
     }
 
     private func add() {
@@ -164,7 +164,7 @@ struct TakeScanView: View {
                     ProgressView()
                 case .live:
                     LiveTextScanner(onLines: { lines in session.add(lines) }, onError: {
-                        cameraState = .unavailable("The camera couldn't start. Try a photo of the label or a sample label instead.")
+                        cameraState = .unavailable("The camera couldn't start. Try a photo of the label or an example label instead.")
                     })
                 case .unavailable(let reason):
                     VStack(spacing: 14) {
@@ -174,7 +174,7 @@ struct TakeScanView: View {
                             .foregroundStyle(Medi.inkSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 24)
-                        sourceMenu(label: "Try a sample label")
+                        sourceMenu(label: "Try an example label")
                     }
                     .foregroundStyle(Medi.ink)
                 }
@@ -245,7 +245,7 @@ struct TakeScanView: View {
                     cameraState = .live
                 } label: { Label("Use the camera", systemImage: "camera") }
             }
-            Section("Sample labels") {
+            Section("Example labels") {
                 ForEach(DemoData.sampleLabels, id: \.asset) { sample in
                     Button(sample.title) {
                         if let img = UIImage(named: sample.asset) { replayScan(of: [img], startOver: true, sample: true) }
@@ -266,7 +266,7 @@ struct TakeScanView: View {
                     .foregroundStyle(Medi.ink)
                     .frame(width: 44, height: 44)
                     .background(.regularMaterial, in: Circle())
-                    .accessibilityLabel("Scan a photo or a sample label")
+                    .accessibilityLabel("Scan a photo or an example label")
             }
         }
     }
@@ -319,7 +319,7 @@ struct TakeScanView: View {
             replayScan(of: [img], startOver: true, sample: true)
         }
         guard DataScannerViewController.isSupported else {
-            cameraState = .unavailable("Live scanning needs an iPhone camera. Try a sample label instead.")
+            cameraState = .unavailable("Live scanning needs an iPhone camera. Try an example label instead.")
             return
         }
         if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
@@ -327,7 +327,7 @@ struct TakeScanView: View {
         }
         cameraState = DataScannerViewController.isAvailable
             ? .live
-            : .unavailable("Turn on camera access for MEDI in Settings, or try a sample label.")
+            : .unavailable("Turn on camera access for MEDI in Settings, or try an example label.")
     }
 
     /// Reads still photos one after another and feeds each one's lines in a few at a time, as if the
@@ -509,6 +509,7 @@ struct ConfirmInfoView: View {
         .sheet(item: $editing) { field in
             MedFieldEditor(field: field, draft: $draft)
                 .presentationDetents(field == .time || field == .dosage ? [.medium, .large] : [.medium])
+                .mediTextSizeLimit()
         }
     }
 }

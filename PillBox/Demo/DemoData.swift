@@ -13,6 +13,7 @@ enum DemoData {
         try? context.delete(model: Prescriber.self)
         context.saveOrReport(nil)
         UserDefaults.standard.removeObject(forKey: "snoozes")
+        UserDefaults.standard.removeObject(forKey: "patientName")
         HealthProfileStore.shared.erase()
     }
 

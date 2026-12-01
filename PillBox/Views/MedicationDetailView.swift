@@ -103,7 +103,7 @@ struct MedicationDetailView: View {
         }
         .navigationTitle(med.name)
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $editing) { MedicationFormView(draft: MedDraft(med: med), mode: .edit(med)).reportsSaveErrors() }
+        .sheet(isPresented: $editing) { MedicationFormView(draft: MedDraft(med: med), mode: .edit(med)).reportsSaveErrors().mediTextSizeLimit() }
         .confirmationDialog("Delete \(med.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 let name = med.name

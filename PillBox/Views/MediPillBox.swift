@@ -20,6 +20,7 @@ struct MediPillBoxView: View {
                             .accessibilityLabel(med.displayName)
                             .accessibilityValue([med.pillDescription, MedText.expiryWarning(med)?.spoken ?? ""]
                                 .filter { !$0.isEmpty }.joined(separator: ". "))
+                            .accessibilityHint("Shows its dose, times, expiry date and provider")
                     } else {
                         Color.clear
                             .frame(width: 155, height: 155)
@@ -37,6 +38,7 @@ struct MediPillBoxView: View {
             MedDetailCard(med: med)
                 .presentationBackground(.ultraThinMaterial)
                 .reportsSaveErrors()
+                .mediTextSizeLimit()
         }
     }
 
@@ -103,9 +105,12 @@ struct MedDetailCard: View {
             }
             .padding(.bottom, 36)
         }
+        // VoiceOver's two-finger scrub closes the card, like GO BACK.
+        .accessibilityAction(.escape) { dismiss() }
         .sheet(item: $editing, onDismiss: { MedSaver.saveEdits(draft, to: med, context: context) }) { field in
             MedFieldEditor(field: field, draft: $draft)
                 .presentationDetents(field == .time || field == .dosage ? [.medium, .large] : [.medium])
+                .mediTextSizeLimit()
         }
         .confirmationDialog("Delete \(med.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { delete() }
