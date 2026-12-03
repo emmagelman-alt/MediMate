@@ -71,7 +71,8 @@ struct TakeScanView: View {
     /// A photo that wouldn't open or a label that couldn't be read, worded for the person.
     @State private var scanError: String?
 
-    enum CameraState { case checking, live, unavailable(String) }
+    /// `openSettings` adds a button to MEDI's page in the Settings app, for a camera the person turned off.
+    enum CameraState { case checking, live, unavailable(String, openSettings: Bool = false) }
 
     var body: some View {
         VStack(spacing: 16) {
@@ -166,14 +167,27 @@ struct TakeScanView: View {
                     LiveTextScanner(onLines: { lines in session.add(lines) }, onError: {
                         cameraState = .unavailable("The camera couldn't start. Try a photo of the label or an example label instead.")
                     })
-                case .unavailable(let reason):
+                case .unavailable(let reason, let openSettings):
                     VStack(spacing: 14) {
-                        Text("(camera area)").font(.karla(40))
+                        Image(systemName: "camera")
+                            .font(.system(size: 44, weight: .regular))
+                            .accessibilityHidden(true)
                         Text(reason)
                             .font(.karla(18))
                             .foregroundStyle(Medi.inkSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 24)
+                        if openSettings, let url = URL(string: UIApplication.openSettingsURLString) {
+                            Link(destination: url) {
+                                Text("Open Settings")
+                                    .font(.karla(20, .medium))
+                                    .foregroundStyle(Medi.ink)
+                                    .padding(.horizontal, 22)
+                                    .frame(height: 48)
+                                    .background(Capsule().strokeBorder(Medi.ink, lineWidth: 1.5))
+                            }
+                            .accessibilityHint("Opens MEDI in the Settings app, to turn on the camera")
+                        }
                         sourceMenu(label: "Try an example label")
                     }
                     .foregroundStyle(Medi.ink)
@@ -318,16 +332,25 @@ struct TakeScanView: View {
             AppRouter.shared.scanDemoAsset = nil
             replayScan(of: [img], startOver: true, sample: true)
         }
-        guard DataScannerViewController.isSupported else {
+        let forceDenied = AppModel.forceCameraDenied
+        guard DataScannerViewController.isSupported || forceDenied else {
             cameraState = .unavailable("Live scanning needs an iPhone camera. Try an example label instead.")
             return
         }
-        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
+        if !forceDenied && AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
             _ = await AVCaptureDevice.requestAccess(for: .video)
         }
-        cameraState = DataScannerViewController.isAvailable
-            ? .live
-            : .unavailable("Turn on camera access for MEDI in Settings, or try an example label.")
+        switch forceDenied ? .denied : AVCaptureDevice.authorizationStatus(for: .video) {
+        case .denied:
+            cameraState = .unavailable("MEDI can't use the camera. Turn it on in Settings, or try an example label.", openSettings: true)
+        case .restricted:
+            // Screen Time or a device profile blocks the camera; MEDI's own Settings page can't change that.
+            cameraState = .unavailable("The camera is turned off on this iPhone. Try a photo of the label or an example label.")
+        default:
+            cameraState = DataScannerViewController.isAvailable
+                ? .live
+                : .unavailable("The camera isn't available right now. Try a photo of the label or an example label.")
+        }
     }
 
     /// Reads still photos one after another and feeds each one's lines in a few at a time, as if the

@@ -379,7 +379,7 @@ struct DateBar: View {
                 .foregroundStyle(Medi.ink)
                 Text(date.formatted(.dateTime.day()))
                     .font(selected ? .karla(36, .bold) : .karla(24, .semibold))
-                    .foregroundStyle(selected ? .white : Medi.ink)
+                    .foregroundStyle(Medi.ink)
                     .frame(width: selected ? 72 : 48, height: selected ? 72 : 48)
                     .background(selected ? Medi.selected : .clear, in: Circle())
             }
@@ -575,11 +575,16 @@ extension Medi {
     /// Delete buttons and the compartment of a bottle that has expired.
     static let danger = Color(hex: 0xED4D4D)
     /// "Expires" text once the date has passed.
-    static let expiringText = Color(hex: 0xC93C3C)
+    static let expiringText = Color(hex: 0xB33232)
     /// The compartment of a bottle that expires within a week but is still good (the palette's orange).
     static let warning = Color(hex: 0xFF9F1C)
-    /// "Expires" text when the date is close: a darker orange that stays readable on the white card.
-    static let warningText = Color(hex: 0xB25600)
+    /// "Expires" text when the date is close, and "Take with food" style notes: a darker orange that
+    /// stays readable (4.5:1 or more) on white, on the blush background and on its own chip tint.
+    static let warningText = Color(hex: 0xA04D00)
+    /// Good-news text, like "Label read": a darker green that stays readable on white.
+    static let successText = Color(hex: 0x2A6E1B)
+    /// The "I took it" button: white text on it reads at 5.4:1.
+    static let takenButton = Color(hex: 0x1F7A3A)
 }
 
 /// The design's pill-shaped buttons: yellow (go), red (delete) and purple outline.

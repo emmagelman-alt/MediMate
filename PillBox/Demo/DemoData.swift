@@ -143,6 +143,7 @@ enum ScreenRoutes {
             ?? Scheduler.slots(on: Date().addingTimeInterval(86_400), meds: meds).first
 
         switch screen {
+        case "home": router.tab = .today
         case "pillbox": router.tab = .pillBox
         case "meds": router.tab = .meds
         case "med":

@@ -72,6 +72,17 @@
                ReferencedContainer = "container:PillBox.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "1A0000000000000000000036"
+               BuildableName = "PillBoxUITests.xctest"
+               BlueprintName = "PillBoxUITests"
+               ReferencedContainer = "container:PillBox.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

@@ -41,7 +41,7 @@ struct MedicationDetailView: View {
                     if Scheduler.gapTooShort(for: med) {
                         Label("Some of these times are less than \(med.minHoursApart) hours apart. Check the directions with your pharmacist, or change the times.",
                               systemImage: "exclamationmark.triangle.fill")
-                            .font(.subheadline).foregroundStyle(.orange)
+                            .font(.subheadline).foregroundStyle(Medi.warningText)
                     } else {
                         Label("Doses kept at least \(med.minHoursApart) hours apart", systemImage: "arrow.left.and.right")
                             .font(.subheadline).foregroundStyle(.secondary)
@@ -56,7 +56,7 @@ struct MedicationDetailView: View {
                 Section("Directions") {
                     if !med.directions.isEmpty { Text(med.directions) }
                     if !med.instructions.isEmpty {
-                        Label(med.instructions, systemImage: "info.circle.fill").foregroundStyle(.orange)
+                        Label(med.instructions, systemImage: "info.circle.fill").foregroundStyle(Medi.warningText)
                     }
                 }
             }

@@ -39,7 +39,7 @@ enum DayPart: String, Codable, CaseIterable, Identifiable, Hashable {
         switch self {
         case .morning: Color(red: 0.98, green: 0.62, blue: 0.20)
         case .afternoon: Color(red: 0.20, green: 0.62, blue: 0.95)
-        case .evening: Color(red: 0.62, green: 0.38, blue: 0.90)
+        case .evening: Color(red: 0.52, green: 0.30, blue: 0.82)
         case .night: Color(red: 0.25, green: 0.30, blue: 0.62)
         }
     }

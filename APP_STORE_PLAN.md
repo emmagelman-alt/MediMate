@@ -8,7 +8,8 @@ Each step says who does it: **You** for things only the account holder can do (p
 
 **Already in good shape**
 - The whole flow works: scan → confirm → pill box → alarm → take screen → snooze.
-- 39 automated tests run in Xcode (`PillBoxTests`). 4 of them are marked as known issues (#2, #21, #22, #32): they pass only because the gap they check is still there. All four are planned for version 1.1.
+- 50 unit tests (`PillBoxTests`) and 2 UI tests (`PillBoxUITests`) pass on the iPhone 17 simulator, as of December 2. The 2 StoreKit tests skip when run from Terminal (see Phase 3b).
+- 4 unit tests are marked as known issues (#2, #21, #22, #32): they pass only because the gap they check is still there. All four are planned for version 1.1.
 - The App Store icon is 1024 × 1024 with no transparency.
 - The app is iPhone-only, its category is set to Medical, and it's version 1.0 (build 1).
 - No server, account, analytics or third-party code, so the privacy label can say "Data Not Collected".
@@ -60,7 +61,7 @@ Each fix turns one known-issue test into a real pass, so the test suite shows th
 - **#26:** doses that don't fit are spread through the day, and the medicine's page warns that they're closer than the label allows.
 - **#24:** once a dose's part of the day is over, there's no snooze. The take screen offers **Close for now** instead, so no one has to tap "I took it" just to get past it.
 - **#30:** the health profile moved to a file that iOS encrypts while the phone is locked. The setting is **Settings → Privacy → Hide medicine names**.
-- **#5:** errors are explained in the app. A link to Settings for a denied camera isn't there yet.
+- **#5:** errors are explained in the app. Since December 2, a denied camera also shows an **Open Settings** button that goes straight to MEDI's page in the Settings app. (Checked in the simulator with the debug-only `-cameraDenied` launch option, because the simulator has no camera.)
 - **#31** was fixed too.
 
 Still to check on a real iPhone: that AlarmKit accepts a full week of alarms (about 30–55 for a typical list).
@@ -95,9 +96,16 @@ Still to check on a real iPhone: that AlarmKit accepts a full week of alarms (ab
 - [x] **Export compliance:** `ITSAppUsesNonExemptEncryption = NO` is in `Config/PillBox-Info.plist`, so uploads don't stop to ask.
 - [x] **Hide developer tools in release builds:** the Demo card's **Load demo medications**, `-screen`, `-seedDemoData` and `-inMemory` are behind `#if DEBUG`. Checked with a Release build: it ignores all three options, and the demo loader isn't in it. **Test reminder** stays for users, and **Delete all data** moved to Settings → Privacy (it now clears the name too). **Try a sample label** is now **Try an example label**, so reviewers and new users can try scanning without a bottle.
 - [x] **Medical disclaimer** under START on the welcome screen and in the new **Settings → About MEDI** card (`Medi.disclaimer`), which also links the privacy policy, support page and terms of use and shows the version.
-- [ ] **Privacy policy and support pages** on your portfolio site (`medi/privacy.html`, `medi/support.html`), linked from Settings. Written, linked from the app, with emma.gelman@icloud.com as the contact. Still to do: push the portfolio so they go live. [Apple requires](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy/) the policy in the listing and inside the app.
+- [x] **Privacy policy and support pages** on your portfolio site (`medi/privacy.html`, `medi/support.html`), linked from Settings, with emma.gelman@icloud.com as the contact. Live since December 2, 2026. [Apple requires](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy/) the policy in the listing and inside the app.
 - [x] **A versioned database.** `MediSchemaV1` and `MediMigrationPlan` (`PillBox/Models/MediSchema.swift`) open the store. `SchemaTests` checks that a store saved by an earlier, unversioned build still opens with everything in it. The file explains how to add V2.
-- [x] **Accessibility.** Karla text now grows with the iPhone's Text Size setting, up to the first accessibility size (`mediTextSizeLimit()`, also applied to every sheet, since sheets don't inherit it). Checked Home, Pill box, Profile, Settings and the take screen at the largest sizes: Settings rows put the control under the title, and the take screen's header wraps. The welcome screen keeps its drawn size. VoiceOver: the take screen reads its header as one heading and each medicine as one item, and the pill box card closes with the two-finger scrub. Colour contrast not yet measured.
+- [x] **Accessibility.** Karla text now grows with the iPhone's Text Size setting, up to the first accessibility size (`mediTextSizeLimit()`, also applied to every sheet, since sheets don't inherit it). Checked Home, Pill box, Profile, Settings and the take screen at the largest sizes: Settings rows put the control under the title, and the take screen's header wraps. The welcome screen keeps its drawn size. VoiceOver: the take screen reads its header as one heading and each medicine as one item, and the pill box card closes with the two-finger scrub.
+  **Colour contrast**, measured on December 2 against WCAG AA (4.5:1 for text, 3:1 for large text). Every failure was fixed:
+  - The selected day's number: now dark ink on orange (7.8:1). It was white, at 2.1:1.
+  - Instructions like "Take with food", low-stock lines and expiry text: these used the system orange, yellow and green (about 2.2:1, and 1.1:1 for yellow). They now use darker shades, `Medi.warningText`, `expiringText` and `successText`, at 4.5:1 or more on white, on the blush background and on their own chip tint.
+  - The take screen's header: dark ink on the morning and afternoon colours, white on evening and night. The colour now stays solid behind the header, and evening is a slightly deeper purple.
+  - **I took it:** a deeper green (5.4:1), up from the system green's 2.2:1. **Snooze** is ink on a light tint.
+
+  Left as they are: Apple's grey secondary text (about 3.4:1, the iOS standard), and the day-part icons, which always sit beside their names.
 - [x] **iPad check.** Ran on the iPad Air 11-inch simulator in iPhone compatibility mode: welcome, the permission prompt and Home all work.
 
 ## Phase 3b: the subscription (Claude, about 3–4 days)
@@ -118,18 +126,23 @@ Still to check on a real iPhone: that AlarmKit accepts a full week of alarms (ab
 - [x] **Tests** for the limit (`SubscriptionTests`), and for buying, expiring and refunding through the StoreKit test file.
 - [ ] **Run the two StoreKit tests from Xcode** (Product → Test). Since iOS 26.5 the simulator won't load a StoreKit test file when tests run from Terminal with `xcodebuild` ([Apple forums](https://developer.apple.com/forums/thread/826971)), so there they skip instead of failing.
 - [ ] **A review screenshot of the paywall** for the App Store Connect product from Phase 1. Until that product exists, the paywall shows "Subscription Unavailable" outside Xcode.
-- [ ] **The privacy policy page** the paywall links to (`medi/privacy.html`, Phase 3) has to be live before review. It's written; it goes live when the portfolio is pushed.
+- [x] **The privacy policy page** the paywall links to (`medi/privacy.html`, Phase 3) is live.
 
 ## Phase 4: testing
 
 ### 4a. Automated (Claude)
-- All 18 known-issue tests pass for real.
-- New tests for:
+- [x] All 18 known-issue tests pass for real.
+- [x] New tests for:
   - the 7-day schedule and the notification budget
-  - time zone changes, daylight saving, month ends and February 29
-  - a dose confirmed twice
-- One UI test of the main path: welcome → example label → confirm → pill box → test reminder → I took it.
-- Every change runs the whole suite before it's committed.
+  - daylight saving (`SchedulerTests`)
+  - time zone changes, month ends and February 29 (`DateEdgeTests`, December 2)
+  - a dose confirmed twice (`ExpiryAndPersistenceTests`)
+- [x] UI tests of the main path (`PillBoxUITests`, December 2).
+  - One goes welcome → START → + → Try an example label → ADD TO PILLBOX → the pill box → Settings → Test reminder.
+  - The other taps **I took it** on the take screen and checks that it closes.
+- [ ] Every change runs the whole suite before it's committed (ongoing).
+
+**Known limit, found by the time zone tests:** AlarmKit alarms are set for an exact moment. If someone changes time zone and doesn't open MEDI, an alarm still rings at the old moment (8:00 AM in New York rings at 5:00 AM in Los Angeles). The backup notifications follow the new local time, and opening MEDI resets every alarm. Possible fix for 1.1: switch to AlarmKit's time-of-day schedules.
 
 ### 4b. On real iPhones (You, with Claude's checklist)
 
@@ -145,7 +158,7 @@ Still to check on a real iPhone: that AlarmKit accepts a full week of alarms (ab
 - [ ] MEDI not opened for 3+ days
 - [ ] two medicines due at the same time
 - [ ] snooze to the end of the part of the day
-- [ ] the time zone changed by hand
+- [ ] the time zone changed by hand (expect the known limit in 4a until MEDI is opened)
 - [ ] alarm, notification and camera permission each denied
 
 **Scanning:**
@@ -184,6 +197,8 @@ Still to check on a real iPhone: that AlarmKit accepts a full week of alarms (ab
    - every scanned field is either right or easy to fix
 
 ## Phase 5: the App Store listing (Claude drafts, You enter it)
+
+**Drafted on December 2:** every field is written out, with lengths checked, in `APP_STORE_LISTING.md`. The six captioned screenshots are in `design/app-store-screenshots/`. One finding: an app called **Medi** already exists (a travel app), so the store name in the draft is **MEDI: Pill Alarm & Reminder**, and the name under the icon stays MEDI.
 
 - **Name** (30 characters at most), **subtitle** (30 at most), **description**, **keywords** (100 characters at most), **promotional text**.
 - **Support URL** and **privacy policy URL:** the two portfolio pages from Phase 3.

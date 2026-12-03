@@ -9,9 +9,21 @@ struct TakeMedsView: View {
     @State private var showSnooze = false
     @State private var confirmed = false
 
+    /// Dark ink on the morning orange and afternoon blue, white on the evening purple and night blue.
+    private var headerText: Color {
+        switch slot.dayPart {
+        case .morning, .afternoon: Medi.ink
+        case .evening, .night: .white
+        }
+    }
+
     var body: some View {
         ZStack {
-            LinearGradient(colors: [slot.dayPart.color, slot.dayPart.color.opacity(0.65), Color(.systemBackground)],
+            // The colour stays solid behind the header so its text keeps 4.5:1 contrast, then fades out.
+            LinearGradient(stops: [.init(color: slot.dayPart.color, location: 0),
+                                   .init(color: slot.dayPart.color, location: 0.4),
+                                   .init(color: slot.dayPart.color.opacity(0.65), location: 0.65),
+                                   .init(color: Color(.systemBackground), location: 1)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
 
@@ -19,7 +31,7 @@ struct TakeMedsView: View {
                 VStack(spacing: 8) {
                     Image(systemName: slot.dayPart.symbol)
                         .font(.system(size: 44))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(headerText)
                         .frame(width: 88, height: 88)
                         .background(.white.opacity(0.22), in: Circle())
                         .symbolEffect(.pulse, options: .repeating, isActive: !confirmed)
@@ -30,7 +42,7 @@ struct TakeMedsView: View {
                         .font(.headline)
                         .opacity(0.9)
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(headerText)
                 .multilineTextAlignment(.center)
                 // At large text sizes the header wraps instead of being cut off; the list of meds scrolls.
                 .fixedSize(horizontal: false, vertical: true)
@@ -50,7 +62,7 @@ struct TakeMedsView: View {
                                     Text(med.doseText).font(.body).foregroundStyle(.secondary)
                                     if !med.instructions.isEmpty {
                                         Label(med.instructions, systemImage: "info.circle")
-                                            .font(.subheadline).foregroundStyle(.orange)
+                                            .font(.subheadline).foregroundStyle(Medi.warningText)
                                     }
                                 }
                                 Spacer()
@@ -73,7 +85,8 @@ struct TakeMedsView: View {
                             .frame(maxWidth: .infinity, minHeight: 60)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(.green)
+                    // A deeper green than the system one, so the white label reads at 5.4:1 (system green is 2.2:1).
+                    .tint(Medi.takenButton)
                     .buttonBorderShape(.roundedRectangle(radius: 20))
 
                     Button { showSnooze = true } label: {
@@ -82,6 +95,7 @@ struct TakeMedsView: View {
                             .frame(maxWidth: .infinity, minHeight: 48)
                     }
                     .buttonStyle(.bordered)
+                    .tint(Medi.ink)
                     .buttonBorderShape(.roundedRectangle(radius: 18))
 
                     Text("This reminder stays until you confirm you took your meds.")

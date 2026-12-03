@@ -21,7 +21,7 @@ struct AlertsView: View {
 
                 if expired.isEmpty && soon.isEmpty && low.isEmpty {
                     Section {
-                        Label("Everything is in date and well stocked.", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+                        Label("Everything is in date and well stocked.", systemImage: "checkmark.seal.fill").foregroundStyle(Medi.successText)
                     }
                 }
 
@@ -53,7 +53,7 @@ struct AlertsView: View {
                                     PillIcon(colorIndex: med.colorIndex, form: med.form, size: 40)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(med.displayName).font(.headline)
-                                        Text("\(med.pillsRemaining) pills left · about \(Scheduler.daysLeft(med) ?? 0) days").font(.subheadline).foregroundStyle(.orange)
+                                        Text("\(med.pillsRemaining) pills left · about \(Scheduler.daysLeft(med) ?? 0) days").font(.subheadline).foregroundStyle(Medi.warningText)
                                     }
                                 }
                                 if med.prescriber != nil {
@@ -83,12 +83,12 @@ struct AlertsView: View {
             HStack(spacing: 12) {
                 Image(systemName: level.symbol)
                     .font(.title3)
-                    .foregroundStyle(level.color)
+                    .foregroundStyle(level.textColor)
                     .frame(width: 40, height: 40)
                     .background(level.color.opacity(0.15), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(med.displayName).font(.headline)
-                    Text(ExpiryLevel.text(for: bottle.expirationDate)).font(.subheadline.weight(.semibold)).foregroundStyle(level.color)
+                    Text(ExpiryLevel.text(for: bottle.expirationDate)).font(.subheadline.weight(.semibold)).foregroundStyle(level.textColor)
                     Text("Rx #\(bottle.rxNumber) · exp. \(bottle.expirationDate?.formatted(date: .abbreviated, time: .omitted) ?? "—")")
                         .font(.caption).foregroundStyle(.secondary)
                 }

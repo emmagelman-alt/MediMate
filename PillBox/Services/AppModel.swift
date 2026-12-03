@@ -39,6 +39,16 @@ enum AppModel {
         return nil
         #endif
     }
+
+    /// `-cameraDenied` shows the scan page as if camera access were turned off, since the simulator
+    /// has no camera to deny. Debug builds only.
+    static var forceCameraDenied: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-cameraDenied")
+        #else
+        false
+        #endif
+    }
 }
 
 /// Home, Add (scan a bottle), Pill box, Profile and Settings in the bottom bar. `.meds` is the Profile tab.

@@ -264,7 +264,7 @@ struct MedicationFormView: View {
                     Label(got == keys.count ? "Label read" : "Some details need checking",
                           systemImage: got == keys.count ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                         .font(.headline)
-                        .foregroundStyle(got == keys.count ? .green : .orange)
+                        .foregroundStyle(got == keys.count ? Medi.successText : Medi.warningText)
                     Text("Found \(got) of \(keys.count) key details. Compare each one with your label before saving. Fields marked in orange weren't found.")
                         .font(.footnote).foregroundStyle(.secondary)
                     if !draft.labelText.isEmpty {
@@ -319,7 +319,7 @@ struct MedicationFormView: View {
                     if Scheduler.gapTooShort(draft.previewTimes, hours: draft.minHoursApart) {
                         Label("Some of these times are less than \(draft.minHoursApart) hours apart, because that many doses don't fit in one day that far apart. Check the directions with your pharmacist.",
                               systemImage: "exclamationmark.triangle.fill")
-                            .font(.footnote).foregroundStyle(.orange)
+                            .font(.footnote).foregroundStyle(Medi.warningText)
                     }
                 }
                 Toggle("Set exact times", isOn: $draft.useExactTimes.animation())

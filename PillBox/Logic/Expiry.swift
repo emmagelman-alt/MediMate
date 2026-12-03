@@ -46,6 +46,15 @@ enum ExpiryLevel: Int, Comparable {
         }
     }
 
+    /// The level's colour for text and icons on white: darker than `color` so it reads at 4.5:1.
+    var textColor: Color {
+        switch self {
+        case .ok: Medi.successText
+        case .month, .twoWeeks: Medi.warningText
+        case .week, .today, .expired: Medi.expiringText
+        }
+    }
+
     var symbol: String {
         switch self {
         case .ok: "checkmark.seal.fill"

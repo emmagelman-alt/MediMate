@@ -41,7 +41,7 @@ struct Chip: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .foregroundStyle(color)
-        .background(color.opacity(0.15), in: Capsule())
+        .background(color.opacity(0.12), in: Capsule())
     }
 }
 
@@ -64,7 +64,7 @@ struct ExpiryChip: View {
 
     var body: some View {
         let level = ExpiryLevel.level(for: date)
-        Chip(text: ExpiryLevel.text(for: date), symbol: level.symbol, color: level == .ok ? .green : level.color)
+        Chip(text: ExpiryLevel.text(for: date), symbol: level.symbol, color: level.textColor)
     }
 }
 
