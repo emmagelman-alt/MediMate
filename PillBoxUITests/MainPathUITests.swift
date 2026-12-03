@@ -24,7 +24,7 @@ final class MainPathUITests: XCTestCase {
         // The simulator has no camera, so the scan page offers the example labels.
         let examples = app.buttons["Try an example label"]
         XCTAssertTrue(examples.waitForExistence(timeout: 10))
-        examples.tap()
+        examples.tapWhenSettled()
         app.buttons["Lisinopril 10 mg"].tap()
 
         let add = app.buttons["ADD TO PILLBOX"]
@@ -32,11 +32,11 @@ final class MainPathUITests: XCTestCase {
         // The name sits in an editable row, so match any element that shows it.
         XCTAssertTrue(app.descendants(matching: .any).containing(label: "Lisinopril").firstMatch.exists,
                       "The confirm page should show the name read from the label")
-        add.tap()
+        add.tapWhenSettled()
 
         let done = app.buttons["DONE"]
         XCTAssertTrue(done.waitForExistence(timeout: 10))
-        done.tap()
+        done.tapWhenSettled()
         XCTAssertTrue(app.buttons.starting(with: "Lisinopril").firstMatch.waitForExistence(timeout: 10),
                       "The new medicine should have a compartment in the pill box")
 
@@ -45,7 +45,7 @@ final class MainPathUITests: XCTestCase {
         XCTAssertTrue(testReminder.waitForExistence(timeout: 10))
         // On smaller iPhones the row sits just above the tab bar, which would take the tap; scroll it up first.
         app.swipeUp()
-        testReminder.tap()
+        testReminder.tapWhenSettled()
         // Scheduling the first alarm can bring up the alarm permission prompt.
         allowPermissionPrompts()
         let scheduled = app.descendants(matching: .any).containing(label: "Set for 1 minute from now").firstMatch
@@ -62,7 +62,8 @@ final class MainPathUITests: XCTestCase {
 
         let took = app.buttons.starting(with: "I took").firstMatch
         XCTAssertTrue(took.waitForExistence(timeout: 15), "The take screen should open")
-        took.tap()
+        // The button exists while the screen is still sliding up, and a tap then is ignored.
+        took.tapWhenSettled()
         XCTAssertTrue(took.waitForNonExistence(timeout: 10), "The take screen should close once the dose is recorded")
     }
 
@@ -74,6 +75,22 @@ final class MainPathUITests: XCTestCase {
             guard allow.waitForExistence(timeout: 4) else { return }
             allow.tap()
         }
+    }
+}
+
+private extension XCUIElement {
+    /// Taps once the element has stopped moving. SwiftUI ignores taps on a screen that's still sliding in
+    /// or a list that's still scrolling, which made these tests fail now and then.
+    func tapWhenSettled(timeout: TimeInterval = 5) {
+        var last = frame
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = frame
+            if now == last { break }
+            last = now
+        }
+        tap()
     }
 }
 
