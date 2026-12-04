@@ -19,10 +19,10 @@ The app is called **MEDI**: that's the name under its icon and in its permission
 ### 1. Get the code
 
 ```bash
-git clone https://github.com/emmagelman-alt/DU-HACKSGIVING.git
+git clone https://github.com/emmagelman-alt/MediMate.git
 ```
 
-Open `DU-HACKSGIVING/PillBox.xcodeproj` in Xcode. That's the finished app.
+Open `MediMate/PillBox.xcodeproj` in Xcode. That's the finished app.
 
 ### 2. Run it in the simulator
 
@@ -42,7 +42,7 @@ The simulator can't send texts or email. **Text** opens the Messages app with th
 1. Plug the iPhone into the Mac, unlock it, and tap **Trust This Computer**.
 2. In Xcode, click the **PillBox** project, then the **PillBox** target, then **Signing & Capabilities**:
    - **Team:** choose your Apple Account. If it isn't listed, add it in **Xcode → Settings → Accounts**.
-   - **Bundle Identifier:** change `com.emmagelman.PillBox` to your own, for example `com.yourname.PillBox`. A bundle identifier belongs to one team, so Xcode can't use this one for yours.
+   - **Bundle Identifier:** change `com.emmagelman.medi` to your own, for example `com.yourname.medi`. A bundle identifier belongs to one team, so Xcode can't use this one for yours.
 3. At the top of Xcode, choose your iPhone as the run destination and press **Run**.
 4. **First time only:**
    - On the iPhone, go to **Settings → Privacy & Security → Developer Mode** and turn it on. The phone restarts and asks you to confirm. The option only appears after the phone has been connected to Xcode once. Then press **Run** again.

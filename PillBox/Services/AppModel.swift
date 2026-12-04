@@ -20,7 +20,7 @@ enum AppModel {
         do {
             return try ModelContainer(for: schema, migrationPlan: MediMigrationPlan.self, configurations: config)
         } catch {
-            Logger(subsystem: "com.emmagelman.PillBox", category: "storage")
+            Logger(subsystem: "com.emmagelman.medi", category: "storage")
                 .fault("Could not open the saved medicines: \(error.localizedDescription, privacy: .public)")
             storeError = error.localizedDescription
             // An in-memory store of the same models only fails if the models themselves are broken, which
@@ -130,7 +130,7 @@ enum DoseActions {
                 try context.save()
             }
         } catch {
-            Logger(subsystem: "com.emmagelman.PillBox", category: "storage")
+            Logger(subsystem: "com.emmagelman.medi", category: "storage")
                 .error("Couldn't record dose \(slotKey, privacy: .public): \(error.localizedDescription, privacy: .public)")
             context.rollback()
             AppRouter.shared.saveError = "MEDI couldn't record this dose, so its reminders are still on. Try again in a moment."

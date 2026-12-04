@@ -31,7 +31,7 @@ Each step says who does it: **You** for things only the account holder can do (p
 |---|---|---|
 | **Account type: individual or organization** | Enroll as an **individual**. Say in the review notes that nothing leaves the phone. If Apple rejects under 5.1.1(ix), switch to an organization. | [Guideline 5.1.1(ix)](https://developer.apple.com/app-store/review/guidelines/) says healthcare apps that require sensitive information should come from a legal entity, not an individual. MEDI collects nothing (Apple counts on-device-only data as not collected), which is the case for an individual account. An organization needs a real legal entity, such as an LLC, plus a free D-U-N-S Number, and takes weeks. |
 | **The name** | **Decided: MEDI.** The home screen and permission prompts already say MEDI. If "MEDI" alone is taken on the App Store, add a short descriptor to the store name only, such as "MEDI: Pill Reminder". The name under the icon stays MEDI. | App Store names must be unique and 30 characters at most. Reserving the name in App Store Connect is the real availability check. |
-| **Bundle ID** | `com.emmagelman.medi`, registered under the paid team. | It can never change after release. The current `com.emmagelman.PillBox` belongs to the free team. |
+| **Bundle ID** | `com.emmagelman.medi`, registered under the paid team. | It can never change after release. **Done on December 3, 2026:** the project uses it now. The test targets are `com.emmagelman.mediTests` and `com.emmagelman.mediUITests`. |
 | **Price** | **Decided (November 30): freemium.** Up to 3 medicines are free forever, with every feature. A fourth medicine or more needs **MEDI Unlimited**, an auto-renewing subscription at **$2.99 a month** (lowered from $3.99 on November 30). No free trial for now. One can be added later in App Store Connect as an introductory offer, with no code change. No ads or analytics. | Needs the Paid Apps Agreement, tax forms and banking in App Store Connect, plus a StoreKit paywall (Phase 3b). Payments go through Apple, so the privacy label can still say "Data Not Collected". |
 | **What happens when a subscription ends** | Every medicine already added **keeps all its reminders**, and can still be edited, refilled with a new bottle or deleted. Only adding another new medicine needs the subscription again, while there are 3 or more. | A reminder app that goes quiet when a payment lapses could cause a missed dose. |
 | **App Store Small Business Program** | Enroll. It's a separate free application. | Apple keeps 15% instead of 30%, so you get roughly $2.54 of each $2.99 before taxes. |
@@ -41,7 +41,7 @@ Each step says who does it: **You** for things only the account holder can do (p
 ## Phase 1: accounts (You, about 1–3 days)
 
 1. Join the [Apple Developer Program](https://developer.apple.com/programs/enroll/) as an individual ($99 a year). Apple verifies your identity, often through the Apple Developer app on your iPhone.
-2. In Xcode → Settings → Accounts, check that the paid team appears next to your Personal Team.
+2. In Xcode → Settings → Accounts, check that the paid team appears next to your Personal Team. **Done December 3, 2026.** It's called "EMMA ANKE GELMAN" (Developer Team). It kept the Personal Team's team ID, `376TUUJ2PM`, so the project's team setting didn't need to change.
 3. In [App Store Connect](https://appstoreconnect.apple.com), create the app record: name, primary language English, the final bundle ID, and a SKU, which can be any internal code such as `medi-1`.
 4. **Business → Agreements:** accept the **Paid Apps Agreement**, then fill in the tax forms (a W-9 in the US) and your bank account. A subscription can't be sold until all three are active.
 5. Apply for the [App Store Small Business Program](https://developer.apple.com/app-store/small-business-program/).
@@ -51,7 +51,7 @@ Each step says who does it: **You** for things only the account holder can do (p
    - no introductory offer, unless you decide to add a free trial later
 7. **Sandbox tester:** Users and Access → Sandbox. Create one test Apple Account for trying purchases without being charged.
 8. Choose whether to give EU trader status or leave EU storefronts out (see the decisions above).
-9. Tell Claude the new team ID and bundle ID, so the project can switch to them.
+9. ~~Tell Claude the new team ID and bundle ID, so the project can switch to them.~~ Done December 3, 2026: the project uses `com.emmagelman.medi` under the paid team.
 
 ## Phase 2: safety fixes (Claude, about a week)
 
@@ -91,7 +91,7 @@ Still to check on a real iPhone: that AlarmKit accepts a full week of alarms (ab
 
 ## Phase 3: App Store requirements (Claude, about 3–4 days)
 
-- [ ] **Final identity:** bundle ID `com.emmagelman.medi`, new team, version 1.0 (1). The name (MEDI) is done.
+- [x] **Final identity:** bundle ID `com.emmagelman.medi`, paid team `376TUUJ2PM`, version 1.0 (1). The name (MEDI) is done.
 - [x] **Privacy manifest** (`PillBox/PrivacyInfo.xcprivacy`): no tracking, no data collected, and the UserDefaults reason code CA92.1. Without it, App Store Connect flags the upload. Checked: it's in the built app.
 - [x] **Export compliance:** `ITSAppUsesNonExemptEncryption = NO` is in `Config/PillBox-Info.plist`, so uploads don't stop to ask.
 - [x] **Hide developer tools in release builds:** the Demo card's **Load demo medications**, `-screen`, `-seedDemoData` and `-inMemory` are behind `#if DEBUG`. Checked with a Release build: it ignores all three options, and the demo loader isn't in it. **Test reminder** stays for users, and **Delete all data** moved to Settings → Privacy (it now clears the name too). **Try a sample label** is now **Try an example label**, so reviewers and new users can try scanning without a bottle.

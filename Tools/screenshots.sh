@@ -7,11 +7,11 @@ mkdir -p $OUT
 xcrun simctl status_bar $U override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1
 i=1
 for screen in today pillbox meds med prescriber message alerts scan review take snooze settings empty welcome; do
-  xcrun simctl terminate $U com.emmagelman.PillBox >/dev/null 2>&1
+  xcrun simctl terminate $U com.emmagelman.medi >/dev/null 2>&1
   if [[ $screen == empty || $screen == welcome ]]; then
-    xcrun simctl launch $U com.emmagelman.PillBox -inMemory -screen $screen >/dev/null
+    xcrun simctl launch $U com.emmagelman.medi -inMemory -screen $screen >/dev/null
   else
-    xcrun simctl launch $U com.emmagelman.PillBox -screen $screen >/dev/null
+    xcrun simctl launch $U com.emmagelman.medi -screen $screen >/dev/null
   fi
   sleep 4
   [[ $screen == review ]] && sleep 3
@@ -20,4 +20,4 @@ for screen in today pillbox meds med prescriber message alerts scan review take 
   i=$((i+1))
 done
 xcrun simctl status_bar $U clear >/dev/null 2>&1
-xcrun simctl terminate $U com.emmagelman.PillBox >/dev/null 2>&1
+xcrun simctl terminate $U com.emmagelman.medi >/dev/null 2>&1

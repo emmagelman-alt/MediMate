@@ -26,7 +26,7 @@ final class Subscription {
     private(set) var isUnlimited: Bool
 
     private static let rememberedKey = "mediUnlimitedActive"
-    private static let log = Logger(subsystem: "com.emmagelman.PillBox", category: "subscription")
+    private static let log = Logger(subsystem: "com.emmagelman.medi", category: "subscription")
     private var updates: Task<Void, Never>?
 
     private init() {

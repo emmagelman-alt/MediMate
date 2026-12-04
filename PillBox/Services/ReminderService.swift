@@ -43,7 +43,7 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
     /// The reschedule in progress, if any.
     private var rescheduling: Task<Void, Never>?
 
-    private static let log = Logger(subsystem: "com.emmagelman.PillBox", category: "reminders")
+    private static let log = Logger(subsystem: "com.emmagelman.medi", category: "reminders")
 
     func configure() {
         let center = UNUserNotificationCenter.current()

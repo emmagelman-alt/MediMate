@@ -40,7 +40,7 @@ final class HealthProfileStore {
 
     /// Where older versions kept the profile.
     private static let legacyKey = "healthProfile"
-    private static let log = Logger(subsystem: "com.emmagelman.PillBox", category: "storage")
+    private static let log = Logger(subsystem: "com.emmagelman.medi", category: "storage")
 
     private static var fileURL: URL {
         URL.applicationSupportDirectory.appending(path: "HealthProfile.json")

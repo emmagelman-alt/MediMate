@@ -12,7 +12,7 @@ extension ModelContext {
             try save()
             return true
         } catch {
-            Logger(subsystem: "com.emmagelman.PillBox", category: "storage")
+            Logger(subsystem: "com.emmagelman.medi", category: "storage")
                 .error("Save failed: \(error.localizedDescription, privacy: .public)")
             rollback()
             if let message { AppRouter.shared.saveError = message }
