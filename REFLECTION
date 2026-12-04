@@ -4,7 +4,7 @@ Describe your process. At a high level, how did you go about creating this proje
  
 What AI tools and strategies did you use? What models did you choose, and were you using them in a browser chat, in something like Cursor, in the command line, etc? Did you use an agentic process like in HW10, or something else?
 
-I used Claude Code to build the app. I used Figma manually, by hand, to design the screens. I used Codex to write the test suite and the fixes, and then I sent it back to Claude to try to jailbreak.
+I used Claude Code to build the app. I used Figma manually, by hand, to design the screens. I used Codex to write the test suite, and then I sent it back to Claude to try to jailbreak it and make the fixes.
 
 Why did you make the choices above?
 

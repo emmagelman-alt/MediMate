@@ -1,29 +1,65 @@
 # Prompt Log: MEDI (PillBox)
 
-DU Hacksgiving, November 21–22, 2026. Built with Claude Code (Claude Opus 5.5) in this repository.
+MEDI is an iPhone app that reads a prescription label with the camera and rings like an alarm until each dose is taken. We built it at DU Hacksgiving on November 21–22, 2026. We then kept working on it until December 3, 2026, to get it ready for the App Store.
 
-- **What this file is:** every prompt we sent the AI agent, in order, copied word for word from the Claude Code session record. Typos are left as typed.
+- **What this file is:** the prompts we sent the AI tools, in order, copied word for word from the session records. Typos are left as typed.
 - **Times:** Eastern Time.
 - **What happened next:** each prompt has a short note on what it led to, with the commit where there is one.
 - **The AI's untouched first version:** saved in [`original-app-no-edits/`](original-app-no-edits/), an exact copy of the first commit, `b78e83d`.
 
 ## Contents
 
-1. [Initial build prompt](#1-initial-build-prompt)
-2. [Clarifications before the build](#2-clarifications-before-the-build)
-3. [Follow-up prompts by phase](#3-follow-up-prompts-by-phase)
-4. [Prompts about React Native and Expo](#4-prompts-about-react-native-and-expo)
-5. [Manual interventions and why](#5-manual-interventions-and-why)
+1. [AI models and tools](#1-ai-models-and-tools)
+2. [Initial build prompt](#2-initial-build-prompt)
+3. [Clarifications before the build](#3-clarifications-before-the-build)
+4. [Development process, phase by phase](#4-development-process-phase-by-phase)
+5. [Prompts about React Native and Expo](#5-prompts-about-react-native-and-expo)
+6. [Who wrote what](#6-who-wrote-what)
+7. [Manual interventions and why](#7-manual-interventions-and-why)
 
 ---
 
-## 1. Initial build prompt
+## 1. AI models and tools
+
+### AI models
+
+| Tool | Model | What we used it for |
+|---|---|---|
+| **Claude Code**, in the Claude desktop app | **Claude Opus 5.5** (`claude-opus-5-5`). Every reply in the Claude Code sessions, Nov 21 – Dec 3, came from this model. | Planning and writing the app, running builds and tests, installing it on the iPhone, moving screens to and from Figma, and writing the docs, including this log. |
+| **Codex** desktop app | **GPT-5.6 Sol** (`gpt-5.6-sol`), high reasoning effort | A second opinion. It reviewed the code against `SPEC.md` (Nov 22), then wrote a regression test suite from that review (Nov 23–24). Codex's built-in approval reviewer (`codex-auto-review`) checked some of its commands automatically. We sent that reviewer no prompts. |
+
+On Nov 30 two Claude Code sessions ran at the same time: one checked Codex's tests (Phase I) while the other started the App Store work (Phase J).
+
+### Tools the AI used inside Claude Code
+
+Counts are tool calls across the Claude Code sessions, Nov 21 – Dec 2.
+
+| Tool | Calls | What for |
+|---|---|---|
+| Shell commands | 1,691 | `xcodebuild` builds and tests, `git`, simulator control, installing on the iPhone |
+| iOS Simulator tool | 833 | Opening the app, tapping through screens, taking screenshots |
+| Reading and editing files | 829 | Read 370, Edit 408, Write 51 |
+| Figma connector | 205 | Sending app screens to Figma (Nov 21 and Nov 30), and reading our Figma frames to build them |
+| Built-in browser | 37 | Previewing the MEDI pages on the portfolio site before pushing them |
+| Skills | 14 | A due-diligence planning skill, Figma skills, and a diagram skill |
+| Web search | 12 | Apple's current App Store rules: review guidelines, screenshot sizes, privacy manifests, subscriptions, the Small Business Program and EU trader rules |
+| Artifacts | 6 | The one-page engineering diagram for the judges |
+| Computer use | 15 | Clicks in Xcode, for example to run the StoreKit tests |
+
+### Other tools we used ourselves
+
+- **Xcode 26 and the iOS simulators:** running the app on the iPhone, StoreKit testing.
+- **Figma:** our team redesigned every screen by hand.
+- **An iPhone and real pill bottles:** testing the scanner and the alarms.
+- **GitHub's website:** we uploaded `SPEC.md`, `openreview.md` and our README files by hand.
+
+## 2. Initial build prompt
 
 **Nov 21, 12:40 PM.** The same text is in [`SPEC.md`](SPEC.md).
 
 > I want to build an app for mobile devices with a smartwatch integration. use the DU hacksgiving repo. The app is about emdication reminders. To use the App, people can take photos or upload photos of the label on their medication bottles that contains the information about the name of the medication, the amount, and the time and frequency it should be taken. The user can upload as many medications as they need to take. the app should be bale tpo identify : name of medication, dosage, when to take time and day, expiration date. once the user uploads all theri medications the app creates a virtual pill box/calendar that lists what medicatons have to be taken for each day as well as when each medication should be taken ( i.e morning, evening, night) user should be able to put in exact times if they want to. when it is time for the meds to be taen on the day of. the app should send a big notification to the users phone and watch, the notification should appear big on the lockscreen and not go away until the user confirms that they have taken their meds by clicking on the notification or opening the app and hitting a confirm taken button. The confirm taken screen should list all the meds for that time and day, as well as the confirm button. The app should also keep track of medication expiration dates and warn users when the meds are 1 month from expiration, then again 2 weeks from expiration, then again 1 week from expiration, and the day of expiration. It should include a warning for any meds that have expired nd urge the user to upload a new bottle label to confirm that they have gotten a new dose. for each medication users must upload the original bottle label so even if they have two of the same meds they have combined, the app can know if there is a difference in expiration. There can also be an option to add a medical practitioner contact who prescribes the medication and when the meds are near expiring or are running low, the app can notify the medical practitioner. if the user is already on their phone when the notification to take their meds pops up, it should cover their current activity like a screen time reminder does, however, there should be the option to silence the notifciaton until a certain time if the user is in the mdidle of something really important, however, the user cannot remvoe the notifiaton entorly and must select a time for it to come back that is on the same day and in the same dya period (i.e. if it is a morning medicaiton they cant push the notificaton to 1pm.). The app should also recognize if certain meds require a specific number of hours apart and use that to help determine when in the day to remind the user to take them.
 
-## 2. Clarifications before the build
+## 3. Clarifications before the build
 
 Before writing any code, the agent asked three questions: which platform, how labels get read, and when the demo was due.
 
@@ -41,7 +77,23 @@ It also warned that on iPhone only Screen Time can cover another app. The closes
 | 12:52 PM | *(stopped the agent while it was presenting a plan that included an Apple Watch app)* | |
 | 12:52 PM | > go ahead without the watch integration for now | The Watch app was dropped. AlarmKit alarms still show on a paired Apple Watch. |
 
-## 3. Follow-up prompts by phase
+## 4. Development process, phase by phase
+
+| Phase | Dates | What happened | AI tool |
+|---|---|---|---|
+| [A](#phase-a-first-build-and-hand-off-to-figma-nov-21-130154-pm) | Nov 21 | First build, screens sent to Figma | Claude Code |
+| [B](#phase-b-building-our-figma-redesign-316429-pm) | Nov 21 | Building our Figma redesign | Claude Code |
+| [C](#phase-c-testing-on-a-real-iphone-431609-pm) | Nov 21 | Testing on a real iPhone | Claude Code |
+| [D](#phase-d-scanner-accuracy-and-alarm-polish-629747-pm) | Nov 21 | Scanner accuracy and alarm polish | Claude Code |
+| [E](#phase-e-explaining-the-app-and-a-snooze-bug-748854-pm) | Nov 21 | Explaining the stack, a snooze bug, the judges' diagram | Claude Code |
+| [F](#phase-f-submission-nov-22) | Nov 22 | Hackathon submission | Claude Code |
+| [G](#phase-g-readme-and-portfolio-nov-22-707747-pm) | Nov 22 | Setup steps in the README, a demo page on the portfolio site | Claude Code |
+| [H](#phase-h-an-independent-review-and-tests-from-codex-nov-2230) | Nov 22–30 | Code review against the spec, regression tests | Codex |
+| [I](#phase-i-checking-codexs-tests-nov-30-12371255-pm) | Nov 30 | Checking Codex's tests and making them run | Claude Code |
+| [J](#phase-j-app-store-plan-safety-fixes-and-the-subscription-nov-30-1238247-pm) | Nov 30 | App Store plan, safety fixes, the MEDI name, the subscription, screens to Figma | Claude Code |
+| [K](#phase-k-settings-and-profile-tabs-nov-30-611657-pm) | Nov 30 | Settings and Profile tabs, the $2.99 price | Claude Code |
+| [L](#phase-l-app-store-requirements-nov-30-705732-pm) | Nov 30 | App Store requirements, privacy and support pages, payments | Claude Code |
+| [M](#phase-m-deployment-readiness-and-this-log-dec-23) | Dec 2–3 | Store listing, screenshots, more tests, a flaky test, this log | Claude Code |
 
 ### Phase A: first build and hand-off to Figma (Nov 21, 1:30–1:54 PM)
 
@@ -51,7 +103,7 @@ It also warned that on iPhone only Screen Time can cover another app. The closes
 | 1:34 PM | > send all screens to a new figma file | 18 app screenshots placed in a new Figma file as iPhone-size frames. |
 | 1:38 PM | > Rebuild main screens | The agent started rebuilding the screens as editable Figma layers. We stopped it at 1:46 PM. |
 | 1:46 PM | > bring screenshots to figma and we will build functional screens from that | Screenshots kept as images. Our team redesigned the screens by hand in Figma. |
-| 1:54 PM | > how should i run this on my phone in expo go | Explained that Expo Go can't run a native Swift app, and gave the Xcode steps instead. See [section 4](#4-prompts-about-react-native-and-expo). |
+| 1:54 PM | > how should i run this on my phone in expo go | Explained that Expo Go can't run a native Swift app, and gave the Xcode steps instead. See [section 5](#5-prompts-about-react-native-and-expo). |
 
 ### Phase B: building our Figma redesign (3:16–4:29 PM)
 
@@ -138,29 +190,167 @@ It also warned that on iPhone only Screen Time can cover another app. The closes
 | Time | Prompt | What it led to |
 |---|---|---|
 | 6:41 PM | > can you commit a version called original app no edits to the repo so the grades see the raw AI output? do not change anything abou tthe final polished version | `a1e133d` added `original-app-no-edits/`, an exact copy of the first commit. The finished app is unchanged. |
-| 7:01 PM | > make me a prompt log including the below Your initial build prompt to the agent<br><br>* Any follow-up prompts or clarifications during the phases<br>* Prompts where you asked AI to explain React Native or Expo concepts<br>* Notes on any manual interventions you made and why | This file. |
+| 7:01 PM | > make me a prompt log including the below Your initial build prompt to the agent<br><br>* Any follow-up prompts or clarifications during the phases<br>* Prompts where you asked AI to explain React Native or Expo concepts<br>* Notes on any manual interventions you made and why | The first version of this file. |
 
-## 4. Prompts about React Native and Expo
+### Phase G: README and portfolio (Nov 22, 7:07–7:47 PM)
 
-MEDI isn't a React Native or Expo app. After seeing the trade-offs, we switched to native Swift 6 minutes into the project. Two moments touched on Expo:
+| Time | Prompt | What it led to |
+|---|---|---|
+| 7:07 PM | > Commit and push | `c33f3b6` "Add PROMPT_LOG.md: every prompt sent to the AI agent". |
+| 7:16 PM | > push the demo to my portoflio eebsite as well | MEDI can't run in a browser, so the agent made a demo page for the portfolio site: a 12-step walkthrough of real app screenshots, plus the judges' diagram as a "How it works" page. Portfolio repo commit `059780d`. |
+| 7:37 PM | > does the readme, that you wrote cover how ot setup the app | Only partly. It covered running in the simulator, but not the iPhone setup or the bundle ID change other teams would need, and parts were out of date. |
+| 7:38 PM | > Yes, update it | New "Set it up" section: requirements, getting the code, the simulator, and the iPhone. The label examples in the README and in code comments were replaced with made-up ones, and each was checked against the real parser. |
+| 7:43 PM | > Yes, then commit | `f3d0d3c` "Rewrite the README with full setup steps; use made-up label examples". |
+| 7:47 PM | > so are te setup instructions in ther ead me? | Yes. The agent listed the steps and where they are in the README. |
 
-1. **The platform question (12:41 PM).** The agent explained that an Expo (React Native) version would cover iPhone and Android with one codebase. But lock-screen alarms, on-device label reading and a Watch app would each need native modules. A build with native modules can't run in Expo Go, so it would need a custom development build. The Watch app would still have to be written in Swift. We first answered "iPhone + Android", then switched to native Swift at 12:46 PM.
+At 7:51 and 7:53 PM we wrote our own `114 readme` on GitHub's website (`4b8e39d`, `f3c0aea`).
 
-2. **"how should i run this on my phone in expo go" (1:54 PM).** The agent explained:
+### Phase H: an independent review and tests from Codex (Nov 22–30)
+
+We wanted a review from a model that hadn't written the code, so we asked Codex instead of Claude. Codex worked in its own copy of the repository.
+
+| Date and time | Prompt | What it led to |
+|---|---|---|
+| Nov 22, 5:51 PM | > review my app project. it is in DU-HAcksgiving repo | A review in the chat, ranked by priority. The first finding: reminders stop after tomorrow if the app isn't reopened. |
+| Nov 22, 6:09 PM | *(the review prompt below)* | A review with 35 numbered findings: 13 PASS, 14 WARN and 8 FAIL. |
+| Nov 22, 6:15 PM | > add openreview\.md to the repo | Codex renamed the review from `REVIEW.md` to `openreview.md` and committed it in its own copy, but couldn't push: it had no GitHub login. |
+| Nov 22, 6:20 PM | > why cant i open the file | The old `REVIEW.md` link broke when the file was renamed. We uploaded `openreview.md` to GitHub ourselves at 6:32 PM (`f302b15`). |
+| Nov 23, 1:29 PM | > write a test suite for medi app based on what issues you found that were flagged as warn or fail. | A new `PillBoxTests` target with 32 tests in 5 files. Tests for bugs still in the app were marked as expected failures, so the suite passed while still showing each bug: 13 passed and 19 failed as expected. One small app change: the number of days of reminders became a named constant, `scheduledDayOffsets`, so the tests could check it. |
+| Nov 24, 8:25 PM | > push | `80dc1c0` "Add regression test suite for review findings". Codex put its commit on top of the newer GitHub history and pushed it. |
+| Nov 26, 2:26 PM | > mak the project bacgkfgounerd white again | Codex changed the app's shared background to plain white. Not committed. |
+| Nov 30, 12:31 PM | > undo the white background | Codex put the pink-to-white background back. Nothing from these two prompts reached the repository. |
+| Nov 30, 12:32 PM | > commit the test suite | Already committed and pushed as `80dc1c0`, so nothing new. |
+| Nov 30, 12:34 PM | > did it go to medimate repo | Yes, on `main`. |
+
+**The 6:09 PM review prompt**, copied exactly. The backslashes are in the record as typed. (In the table above, GitHub hides the one in `openreview\.md`.)
+
+```text
+Review the React Native/Expo code in this project against the spec in SPEC.md.\
+For each acceptance criterion in the spec, verify whether the code actually implements it correctly.\
+Also check for:\
+\- Bugs or logic errors\
+\- Missing error handling\
+\- Code quality issues (unclear naming, repeated code, etc.)\
+\- Best practices for React Native or other technologies\
+\
+Format your review as a numbered list of findings, each marked as [PASS], [FAIL], or [WARN].\
+Be specific. Reference file names and line numbers.\
+Do not fix anything in this session. Report only.\
+Export the review as REVIEW\.md at the root of the project.
+```
+
+### Phase I: checking Codex's tests (Nov 30, 12:37–12:55 PM)
+
+| Time | Prompt | What it led to |
+|---|---|---|
+| 12:37 PM | > i pushed a test suite with codex, can you review it and how it effects medimat and tell me what still fails or flags | The suite didn't change how MEDI behaves, but it crashed before running any test: the simulator signing step didn't sign the test bundle. Signed by hand, it gave 13 passes and 19 expected failures, so none of the 19 problems it tracks were fixed yet. Three tests also failed outside Eastern time. |
+| 12:47 PM | > will fixing the test setups change anything about the app itself | No. Both fixes touch only the test files and the signing script. |
+| 12:48 PM | > Yes, fix both | The signing script now signs the test bundle too, and test dates use the device's time zone. Same result in six time zones. |
+| 12:55 PM | > Commit and push | `743a778` "Make the test suite run: sign the test bundle, use the device's time zone". |
+
+### Phase J: App Store plan, safety fixes and the subscription (Nov 30, 12:38–2:47 PM)
+
+| Time | Prompt | What it led to |
+|---|---|---|
+| 12:38 PM | > I want to take medimate and turn it into an actual working app that i can download from the apple app store. help me devise a plan to get it ready and test it so that i can send it for app store review. | The agent used its due-diligence planning skill and checked Apple's current rules with 11 web searches. It wrote `APP_STORE_PLAN.md`: six phases from joining the Apple Developer Program to submitting. It found two blockers. Our free Apple team can't upload to the App Store, and the Codex tests showed 18 open bugs. The worst: alarms were only set for today and tomorrow. |
+| 12:50 PM | > yes, start fixes, I also want this to be free trial for 7 days and then be a subscription that is 1.99 a month | Fixed 13 of the review's findings. Alarms now cover today plus the next 7 days and stay under iOS's limit of 64 waiting notifications. Doses keep their clock time when the clocks change, and doses too close together are no longer dropped. Pressing Taken on an alarm sets up the next week. 39 tests passed. The subscription came later (1:30 PM). |
+| 1:18 PM | > lets go with MEDI | The app is called MEDI everywhere people see it: under the icon and in the camera, photo and alarm permission prompts. Internal names, like the Xcode project, stayed PillBox. |
+| 1:26 PM | > is it better to do a 7 day trial and then subscripton or a shorter trial or do a freemiu with imited medication add abaility | The agent compared the three options in a table. It recommended freemium, so free users never lose a reminder. |
+| 1:30 PM | > lets do a freemium with 3 free medications always and then if they want to add more it costs 3.99 a month. | MEDI Unlimited, built on Apple's StoreKit. The subscription screen appears only when adding a 4th new medicine, and nothing locks if the subscription ends. 43 tests passed. |
+| 1:45 PM | > commit and push but also open each screen in the app flow in figa | `2229e4e` "Rename to MEDI, fix reminder safety issues, add MEDI Unlimited". Then the agent started capturing every screen from the simulator. |
+| 1:57 PM | *(we stopped the agent)* | |
+| 2:00 PM | > Yes, continue | 21 screens placed in a new Figma file, "MEDI app flow", in five rows. It's a new file because the Figma account connected that day could only view our team's original file. |
+| 2:47 PM | > which file is it in infigma | In the Drafts of our own Figma account, on the page "MEDI flow (Nov 30)". |
+
+### Phase K: Settings and Profile tabs (Nov 30, 6:11–6:57 PM)
+
+We looked through the screens in the Figma flow file and redesigned the tab bar from there.
+
+| Time | Prompt | What it led to |
+|---|---|---|
+| 6:11 PM | > i want to move all the info on settings2/3 and 3/3 on the figma flow to a seperate tab, lets add a tab with s amll settings icon int he style of the rest of the screen icons at the bottom bar and make 5 tabs. | Settings became a fifth tab, with a gear icon drawn to match the other four. Info kept only its own cards. The Figma flow file was updated. |
+| 6:28 PM | > chnge the ui to match the simple and large scale ui of the info page | Settings rebuilt with Info's large white cards and big Karla text. Reminder times now open a large time wheel. |
+| 6:42 PM | > get rid of hte name at the top of settings, it is already in ijfo. also change info to profiel and add a profile icon instead of the i with a circle | Name card removed from Settings. Info renamed Profile, with a person-in-a-circle icon. |
+| 6:50 PM | > Commit and push | `c6458bb` "Add Settings and Profile tabs, restyle Settings like Profile". GitHub reported the repository's new name, MediMate. |
+| 6:52 PM | > make the subsscription 2.99 nstead of 3.99 | $2.99 in the StoreKit test file, its test and the docs. The app reads the price from Apple, so no app code changed. |
+| 6:57 PM | > Commit and push | `bac8091` "Lower MEDI Unlimited to $2.99 a month". |
+
+### Phase L: App Store requirements (Nov 30, 7:05–7:32 PM)
+
+| Time | Prompt | What it led to |
+|---|---|---|
+| 7:05 PM | > beside regstereing for an apple dveloper membership what other steps should I do to ge the app ready for app store review | Two lists. Steps only we can do in App Store Connect: create the app, tax and banking, the Small Business Program, the subscription product. And about seven code-side requirements still missing, including a privacy policy page. |
+| 7:07 PM | > Yes, start them | A privacy manifest and export setting, developer tools removed from App Store builds, a medical disclaimer, an About MEDI card, version numbers, and privacy and support pages for the portfolio site. A Release build was installed and checked. |
+| 7:31 PM | > Use my iCloud email | That address became the contact on the privacy and support pages. |
+| 7:31 PM | > Commit and push both | `ba2535b` "Get MEDI ready for App Store review" here, and `61ad0e5` "Add MEDI privacy policy and support pages" in the portfolio repo. The privacy link inside the app now works. |
+| 7:32 PM | > how should i handle payments | Keep Apple's In-App Purchase, which MEDI already uses. A web checkout like Stripe would need accounts and a server, which goes against "nothing leaves your iPhone". Our App Store Connect steps are in `APP_STORE_PLAN.md`. |
+
+### Phase M: deployment readiness and this log (Dec 2–3)
+
+| Time | Prompt | What it led to |
+|---|---|---|
+| 8:34 PM | > beside apple devloepr account qhat else are we missing for getting it deployment ready | The code requirements were done. Left: App Store Connect setup, decisions only we can make (such as our teammates' OK to publish), testing on real iPhones and TestFlight, and the store listing. Some of it could start before the developer account. |
+| 8:36 PM | > Yes, start them | An Open Settings button on the scan page when camera access is off. 5 date tests (time zones, February 29, month ends) and 2 UI tests that tap through the main path. Darker text colours for contrast. 6 captioned App Store screenshots and `APP_STORE_LISTING.md`. The date tests found one limit: after a time zone change, an alarm keeps its old time until MEDI is opened. It's planned as a 1.1 fix. 52 tests passed. |
+| 9:10 PM | > Commit and push | The first push was refused: GitHub had a commit this folder didn't, our reflection file added on the website at 8:21 PM (`e9567ad`). The agent checked it touched none of the same files, put this round's commit on top, and pushed `5228431` "Add App Store listing, screenshots, UI tests and contrast fixes". |
+| 9:11 PM | > expalin the problem again | Explained step by step why Git refuses a push that would delete someone else's commit, and how it was fixed. |
+| 9:11 PM | > rename the readme to README.md | Not done as asked: `README.md` already holds the setup guide, and the rename would have replaced it. The agent renamed the reflection to `114 FINAL PROJECT README.md` instead, fixing the `.ME` ending. It also corrected something it had said earlier: fixing the name wouldn't put the reflection on the repository's front page. |
+| 9:12 PM | > Keep it separate | `2ce883b` "Rename the final project reflection to a .md file". |
+| 9:28 PM | > run the testing suite again and tell me how it fares | First run: every unit test passed except the 2 StoreKit tests, which skip outside Xcode. But the "I took it" UI test failed. The agent watched the test's screen recording and found it tapped while the screen was still sliding in, and SwiftUI ignores those taps. It made the tests wait for each screen to settle, and the suite then passed 3 runs in a row. |
+| 9:52 PM | > Commit and push | `c19eca6` "Wait for screens to settle before UI tests tap". |
+| 9:56 PM | > make a prompt log forthis project. it must list which AI model(s)/tools you used, document the development process from start to finish (including which parts of the code were written or substantially modified by you), and include important, non-trivial prompts verbatim rather than AI-written summaries of them. | This version of the file: the models and tools, the phases after the hackathon, and who wrote what. Writing it showed that our reflection gave Codex credit for the bug fixes, which Claude Code made. |
+| 10:09 PM | > correct it | One sentence in our reflection corrected: Codex wrote the test suite, and Claude Code made the fixes. We had already renamed the file `REFLECTION` on GitHub at 10:04 PM, so the fix landed there. |
+| 10:13 PM | > add a entry on my portfolio for this project | MEDI already had a note on the portfolio board from Nov 22, so the agent updated it instead of adding a second one. It retook the walkthrough screens from today's app (now 15 steps, with the Profile and Settings tabs and MEDI Unlimited), made a new thumbnail, pointed the links at MediMate, and updated the "How it works" facts. |
+| Dec 3, 10:46 PM | > Commit and push both | Portfolio commit `14a4112` "Update the MEDI entry to the current app". Here, this version of the log and the reflection fix, put on top of two commits we had made on GitHub's website: the `REFLECTION` rename (`ae5b642`) and `PROJECT 3  READ ME` (`18914ef`). |
+
+## 5. Prompts about React Native and Expo
+
+MEDI isn't a React Native or Expo app. After seeing the trade-offs, we switched to native Swift 6 minutes into the project. Three moments touched on Expo:
+
+1. **The platform question (Nov 21, 12:41 PM).** The agent explained that an Expo (React Native) version would cover iPhone and Android with one codebase. But lock-screen alarms, on-device label reading and a Watch app would each need native modules. A build with native modules can't run in Expo Go, so it would need a custom development build. The Watch app would still have to be written in Swift. We first answered "iPhone + Android", then switched to native Swift at 12:46 PM.
+
+2. **"how should i run this on my phone in expo go" (Nov 21, 1:54 PM).** The agent explained:
    - Expo Go only runs apps written in React Native with Expo. It can't load a native SwiftUI app.
    - Moving MEDI to Expo would mean rewriting it, and AlarmKit's lock-screen alarms don't work in Expo Go.
    - So it gave the steps to install from Xcode instead: plug in the phone, turn on Developer Mode, pick the phone as the run destination, trust the developer certificate.
 
+3. **The Codex review prompt (Nov 22, 6:09 PM)** began "Review the React Native/Expo code in this project". We reused a review prompt written for React Native projects. Codex's first finding was a WARN saying the project has no React Native or Expo code, and it reviewed the Swift code against `SPEC.md` instead.
+
 Other prompts where we asked the AI to explain something were about the native stack, not React Native:
-- 4:31 PM: testing on an iPhone with Xcode.
-- 6:29 PM: making the scanner accurate.
-- 7:20 PM: why the unlocked-phone alarm banner can't be resized.
-- 7:48 PM: the engineering stack.
-- 7:55 PM: the snooze bug.
+- Nov 21, 4:31 PM: testing on an iPhone with Xcode.
+- Nov 21, 6:29 PM: making the scanner accurate.
+- Nov 21, 7:20 PM: why the unlocked-phone alarm banner can't be resized.
+- Nov 21, 7:48 PM: the engineering stack.
+- Nov 21, 7:55 PM: the snooze bug.
+- Nov 30, 1:26 PM: trial versus freemium.
+- Nov 30, 7:32 PM: handling payments.
+- Dec 2, 9:11 PM: why the push was refused.
 
-## 5. Manual interventions and why
+## 6. Who wrote what
 
-Every code commit in this repository came out of the AI session. No Swift code was edited by hand. The only commits made by hand are [`SPEC.md`](SPEC.md) and [`openreview.md`](openreview.md), uploaded through GitHub's website. Our hands-on work was decisions, design, device setup and testing:
+**In short:** the AI wrote all of the app's code. We wrote the spec, designed the screens, made the decisions and tested on a real phone. No Swift file was edited by hand.
+
+**How we know:** commits made through Claude Code end with a `Co-Authored-By: Claude Opus 5.5` line. Codex's commit and the ones we made on GitHub's website don't have it. The Claude Code and Codex session records show which tool made each change.
+
+| Part of the project | Written by | Commits |
+|---|---|---|
+| **The app** (`PillBox/`, about 7,500 lines of Swift): every screen, the label scanner and parser, scheduling, alarms and notifications, SwiftData storage, the subscription, the privacy manifest | Claude Code | Every app commit from `b78e83d` (Nov 21) to `5228431` (Dec 2) |
+| One small app change in `PillBox/Services/ReminderService.swift`: the `scheduledDayOffsets` constant, `0...1` | Codex | `80dc1c0`. Claude Code changed it to `0...7` in `2229e4e`. |
+| **Codex's tests**: `SchedulerTests`, `LabelParserTests`, `ReminderAndArchitectureTests`, `ExpiryAndPersistenceTests` and `TestSupport` in `PillBoxTests/` | Codex wrote them; Claude Code changed them | `80dc1c0` (32 tests). Claude Code fixed their signing and time zone setup (`743a778`), then rewrote the expected failures as normal checks once it fixed those bugs (`2229e4e`). 416 of their 554 lines are still Codex's. |
+| **Claude Code's tests**: `SubscriptionTests`, `SchemaTests`, `DateEdgeTests`, and the UI tests in `PillBoxUITests/` | Claude Code | `2229e4e`, `ba2535b`, `5228431`, `c19eca6` |
+| Build and asset scripts in `Tools/`, the app icon and pill artwork, the made-up example labels in `design/sample-labels/` | Claude Code | `b78e83d` onward |
+| `README.md`, `APP_STORE_PLAN.md`, `APP_STORE_LISTING.md`, the App Store screenshots in `design/app-store-screenshots/`, and this file | Claude Code | `f3d0d3c`, `2229e4e`, `ba2535b`, `5228431`, `c33f3b6` |
+| `original-app-no-edits/` | An exact copy of the AI's first commit, made by Claude Code at our request | `a1e133d` |
+| `openreview.md` (the code review) | Codex wrote it; we uploaded it | `f302b15` |
+| `SPEC.md` (our first prompt) | Us, on GitHub's website | `df16b60` |
+| `114 readme`, `REFLECTION` (our final project reflection) and `PROJECT 3  READ ME` (our project description) | Us, on GitHub's website. Claude Code renamed the reflection once (`2ce883b`) and, at our request, corrected one sentence in it about who made the fixes. We later renamed it `REFLECTION` ourselves. | `4b8e39d`, `f3c0aea`, `e9567ad`, `ae5b642`, `18914ef` |
+| Screen designs, colour palette, MEDI brand, app icon design, onboarding suns | Us, in Figma. Claude Code turned each frame into SwiftUI code. | |
+| MEDI pages on the portfolio site: demo walkthrough, "How it works", privacy and support pages | Claude Code, in the portfolio repository | `059780d`, `61ad0e5` |
+
+## 7. Manual interventions and why
+
+No Swift code was edited by hand. Every change to the app came from Claude Code, apart from one small Codex change (see [section 6](#6-who-wrote-what)). The commits we made ourselves on GitHub's website are `SPEC.md`, `openreview.md`, and our README and reflection files. Our hands-on work was decisions, design, device setup and testing.
+
+### During the hackathon (Nov 21–22)
 
 - **Changed the platform to native iPhone (12:46 PM).** We had first chosen iPhone + Android. The comparison showed that the alarms, label reading and Watch app would all need native add-ons in Expo, which was too much to finish in 6 hours.
 - **Kept label reading on the phone.** We chose on-device reading over an AI service. Photos of health information never leave the phone, it works offline, and there's no API key or server to manage.
@@ -179,3 +369,16 @@ Every code commit in this repository came out of the AI session. No Swift code w
 - **Found the snooze bug by testing on the phone (7:55 PM).** Then we had it fixed and retested.
 - **Added the specification and a code review by hand on Nov 22.** We uploaded `SPEC.md` (our initial prompt) and `openreview.md` (a review of the app against that spec) through GitHub.
 - **Kept the AI's first version for grading (Nov 22).** We asked for `original-app-no-edits/`, so the raw first output can be compared with the finished app.
+
+### After the hackathon (Nov 22 – Dec 2)
+
+- **Used a second AI as a reviewer.** We asked Codex, not Claude, to review the app against `SPEC.md`, so the review came from a model that hadn't written the code. We then had Codex turn its WARN and FAIL findings into tests, and had Claude Code check those tests before fixing the bugs they showed.
+- **Uploaded Codex's review ourselves.** Codex couldn't push to GitHub, so we uploaded `openreview.md` through the website.
+- **Tried a white background, then went back (Nov 26–30).** Neither change was committed.
+- **Chose the name MEDI (Nov 30, 1:18 PM)** for the App Store version.
+- **Changed the business model and the price.** We first asked for a 7-day trial at $1.99 a month. Then we asked the agent to compare options, chose freemium with 3 free medicines at $3.99 a month, and later lowered it to $2.99.
+- **Redesigned the tab bar from the Figma flow.** Looking at the screens in Figma, we decided Settings needed its own tab, that it should look like the Info page, and that Info should become Profile.
+- **Chose the contact email** for the privacy and support pages.
+- **Wrote our own README and reflection on GitHub.** When the agent pointed out that renaming the reflection to `README.md` would replace the setup guide, we chose to keep it separate. Later we renamed it `REFLECTION` and added `PROJECT 3  READ ME`, a short description of the project, both on GitHub's website.
+- **Asked for the whole test suite to be rerun (Dec 2).** That caught a UI test that failed only sometimes.
+- **Steps only we can do, still open on Dec 2:** joining the Apple Developer Program, App Store Connect setup, tax and banking, our teammates' OK to publish, and testing on real iPhones through TestFlight.
