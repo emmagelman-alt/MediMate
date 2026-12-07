@@ -43,7 +43,7 @@ Each step says who does it: **You** for things only the account holder can do (p
 1. Join the [Apple Developer Program](https://developer.apple.com/programs/enroll/) as an individual ($99 a year). Apple verifies your identity, often through the Apple Developer app on your iPhone.
 2. In Xcode → Settings → Accounts, check that the paid team appears next to your Personal Team. **Done December 3, 2026.** It's called "EMMA ANKE GELMAN" (Developer Team). It kept the Personal Team's team ID, `376TUUJ2PM`, so the project's team setting didn't need to change.
 3. In [App Store Connect](https://appstoreconnect.apple.com), create the app record: name, primary language English, the final bundle ID, and a SKU, which can be any internal code such as `medi-1`. **Done December 3, 2026:** "MEDI: Pill Alarm & Reminder", bundle ID `com.emmagelman.medi`, version 1.0 waiting in Prepare for Submission. The page showed English (U.K.); check the primary language under App Information and switch it to English (U.S.) if needed, since the listing uses U.S. spelling.
-4. **Business → Agreements:** accept the **Paid Apps Agreement**, then fill in the tax forms (a W-9 in the US) and your bank account. A subscription can't be sold until all three are active.
+4. **Business → Agreements:** accept the **Paid Apps Agreement**, then fill in the tax forms (a W-9 in the US) and your bank account. A subscription can't be sold until all three are active. **Done December 6, 2026:** Apple approved the agreement, tax and banking.
 5. Apply for the [App Store Small Business Program](https://developer.apple.com/app-store/small-business-program/).
 6. **Set up the subscription** (app record → Subscriptions):
    - a subscription group named "MEDI Unlimited"
