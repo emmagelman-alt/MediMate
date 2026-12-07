@@ -303,7 +303,21 @@ We looked through the screens in the Figma flow file and redesigned the tab bar 
 | Dec 3, 10:46 PM | > Commit and push both | Portfolio commit `14a4112` "Update the MEDI entry to the current app". Here, this version of the log and the reflection fix, put on top of two commits we had made on GitHub's website: the `REFLECTION` rename (`ae5b642`) and `PROJECT 3  READ ME` (`18914ef`). |
 | 10:50 PM | > I GOT THE DEV ACCOUNT! | The agent asked whether the paid team showed in Xcode → Settings → Accounts yet, since Xcode signs the app with whatever team it lists there. |
 | 10:52 PM | > It's there now | The paid account kept the same team ID (`376TUUJ2PM`), so only the bundle IDs changed: `com.emmagelman.PillBox` became `com.emmagelman.medi`, with `mediTests` and `mediUITests` for the tests. The log names, screenshot script, README and App Store plan were changed to match. A signed Release build worked, and the unit tests passed (44 passed, 0 failed, 4 expected failures, 2 skipped). Apple signed the build with a profile that covers any app ID, which showed that `com.emmagelman.medi` still had to be registered on Apple's developer site. |
-| 11:00 PM | > Commit and push | This commit, "Move MEDI to the paid developer team". |
+| 11:00 PM | > Commit and push | `6518d13` "Move MEDI to the paid developer team". |
+
+### Phase N: App Store Connect, interview prep and privacy fixes (Dec 3–6)
+
+| Time | Prompt | What it led to |
+|---|---|---|
+| Dec 3, 11:04 PM | > i dont see where to do this | The agent pointed us to Certificates, IDs & Profiles → Identifiers on Apple's developer site, where we registered the App ID `com.emmagelman.medi`. |
+| 11:19 PM | > where do i findv that | We created the App Store Connect record, "MEDI: Pill Alarm & Reminder". `APP_STORE_PLAN.md` now says to check the primary language and to leave China mainland out. |
+| Dec 5, 12:00 PM | > explain how the app. works. i need to be able to do a short code interview | A walkthrough of the code for a code interview: the data model, scheduling, alarms and backup notifications, confirming a dose, label scanning and the subscription. No code changed. |
+| 1:10 PM | > dothe testing suite run in the ci pipeline | No. The repository has no CI. The agent offered to set up GitHub Actions on a Mac runner, and we said "Not now". |
+| Dec 6, 7:00 PM | > are these in place | We pasted three privacy findings: the database without complete file protection, the patient name in UserDefaults, and no Face ID lock. None were fixed yet. The agent also warned that full encryption would break the alarm's Taken button on a locked phone, because MEDI can't open its medicines then. |
+| 7:03 PM | > Yes, fix them | Everything MEDI saves is now encrypted while the phone is locked: medicines, Rx numbers, label photos, dose history and the profile. The name moved into the protected profile file. There is an optional lock under **Settings → Privacy → Lock with Face ID**. To keep the alarm's Taken button working on a locked phone, a press made while it's locked is saved with only the dose time, and the dose is recorded once the phone is unlocked. 9 new tests (`PrivacyTests`). The full suite passed: 55 passed, 4 expected failures, and the 2 StoreKit tests skipped. A run started right after it failed both UI tests: the first run's test reminder went off a minute later and covered the screen. A third run passed. |
+| 7:18 PM | > how did the tests do | The unit tests had all passed: 59 ran, 0 failed. The UI tests were still running. |
+| 7:23 PM | > i noticed that n ym phone when i got a notification about needing to take meds still, when i pulled it down to say confirm or taken, it closed the notfiction without opening the app. | That is by design: "I took them" in a notification records the dose without opening MEDI, like the alarm's Taken button. Checking that path turned up a bug in the change above: the button started saving the dose without waiting for the save to finish, so iOS could suspend MEDI before the dose was saved. Fixed, with a test. The unit tests passed again (60). |
+| 7:27 PM | > Commit and push | This commit, "Encrypt saved data while locked, protect the name, add a Face ID lock". |
 
 ## 5. Prompts about React Native and Expo
 
@@ -339,7 +353,7 @@ Other prompts where we asked the AI to explain something were about the native s
 | **The app** (`PillBox/`, about 7,500 lines of Swift): every screen, the label scanner and parser, scheduling, alarms and notifications, SwiftData storage, the subscription, the privacy manifest | Claude Code | Every app commit from `b78e83d` (Nov 21) to `5228431` (Dec 2) |
 | One small app change in `PillBox/Services/ReminderService.swift`: the `scheduledDayOffsets` constant, `0...1` | Codex | `80dc1c0`. Claude Code changed it to `0...7` in `2229e4e`. |
 | **Codex's tests**: `SchedulerTests`, `LabelParserTests`, `ReminderAndArchitectureTests`, `ExpiryAndPersistenceTests` and `TestSupport` in `PillBoxTests/` | Codex wrote them; Claude Code changed them | `80dc1c0` (32 tests). Claude Code fixed their signing and time zone setup (`743a778`), then rewrote the expected failures as normal checks once it fixed those bugs (`2229e4e`). 416 of their 554 lines are still Codex's. |
-| **Claude Code's tests**: `SubscriptionTests`, `SchemaTests`, `DateEdgeTests`, and the UI tests in `PillBoxUITests/` | Claude Code | `2229e4e`, `ba2535b`, `5228431`, `c19eca6` |
+| **Claude Code's tests**: `SubscriptionTests`, `SchemaTests`, `DateEdgeTests`, `PrivacyTests`, and the UI tests in `PillBoxUITests/` | Claude Code | `2229e4e`, `ba2535b`, `5228431`, `c19eca6` |
 | Build and asset scripts in `Tools/`, the app icon and pill artwork, the made-up example labels in `design/sample-labels/` | Claude Code | `b78e83d` onward |
 | `README.md`, `APP_STORE_PLAN.md`, `APP_STORE_LISTING.md`, the App Store screenshots in `design/app-store-screenshots/`, and this file | Claude Code | `f3d0d3c`, `2229e4e`, `ba2535b`, `5228431`, `c33f3b6` |
 | `original-app-no-edits/` | An exact copy of the AI's first commit, made by Claude Code at our request | `a1e133d` |

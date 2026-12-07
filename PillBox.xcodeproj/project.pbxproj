@@ -349,6 +349,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = MEDI;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.medical";
 				INFOPLIST_KEY_NSCameraUsageDescription = "MEDI uses the camera to take a photo of the label on your medication bottle.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "MEDI uses Face ID to unlock the app when the MEDI lock is on in Settings.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "MEDI reads medication labels from photos you choose.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -381,6 +382,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = MEDI;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.medical";
 				INFOPLIST_KEY_NSCameraUsageDescription = "MEDI uses the camera to take a photo of the label on your medication bottle.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "MEDI uses Face ID to unlock the app when the MEDI lock is on in Settings.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "MEDI reads medication labels from photos you choose.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

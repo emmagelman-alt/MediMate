@@ -195,6 +195,8 @@ struct SettingsView: View {
                     .accessibilityHidden(true)
             }
             .infoRowSpacing(first: true)
+            AppLockRow()
+                .infoRowSpacing(first: false)
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: 20))
@@ -307,6 +309,38 @@ struct SettingsView: View {
         alarmState = AlarmManager.shared.authorizationState
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         notificationsOn = settings.authorizationStatus == .authorized
+    }
+}
+
+/// The switch for the MEDI lock, under Privacy.
+private struct AppLockRow: View {
+    @State private var message: String?
+    private let lock = AppLock.shared
+    private let method = AppLock.methodName
+
+    var body: some View {
+        let note = "Asks for \(method) each time you open MEDI. Alarms still ring, and Taken on the Lock Screen still works."
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: Binding(get: { lock.isEnabled },
+                                 set: { on in Task { message = await lock.setEnabled(on) } })) {
+                Text("Lock with \(method)")
+                    .font(.karla(21, .semibold))
+                    .foregroundStyle(Medi.ink)
+            }
+            .tint(Medi.selected)
+            .disabled(lock.isAuthenticating)
+            .accessibilityHint(note)
+            Text(note)
+                .font(.karla(17))
+                .foregroundStyle(Medi.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+        }
+        .alert("MEDI lock", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(message ?? "")
+        }
     }
 }
 

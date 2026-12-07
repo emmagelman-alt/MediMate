@@ -42,7 +42,7 @@ Each step says who does it: **You** for things only the account holder can do (p
 
 1. Join the [Apple Developer Program](https://developer.apple.com/programs/enroll/) as an individual ($99 a year). Apple verifies your identity, often through the Apple Developer app on your iPhone.
 2. In Xcode → Settings → Accounts, check that the paid team appears next to your Personal Team. **Done December 3, 2026.** It's called "EMMA ANKE GELMAN" (Developer Team). It kept the Personal Team's team ID, `376TUUJ2PM`, so the project's team setting didn't need to change.
-3. In [App Store Connect](https://appstoreconnect.apple.com), create the app record: name, primary language English, the final bundle ID, and a SKU, which can be any internal code such as `medi-1`.
+3. In [App Store Connect](https://appstoreconnect.apple.com), create the app record: name, primary language English, the final bundle ID, and a SKU, which can be any internal code such as `medi-1`. **Done December 3, 2026:** "MEDI: Pill Alarm & Reminder", bundle ID `com.emmagelman.medi`, version 1.0 waiting in Prepare for Submission. The page showed English (U.K.); check the primary language under App Information and switch it to English (U.S.) if needed, since the listing uses U.S. spelling.
 4. **Business → Agreements:** accept the **Paid Apps Agreement**, then fill in the tax forms (a W-9 in the US) and your bank account. A subscription can't be sold until all three are active.
 5. Apply for the [App Store Small Business Program](https://developer.apple.com/app-store/small-business-program/).
 6. **Set up the subscription** (app record → Subscriptions):
@@ -50,7 +50,7 @@ Each step says who does it: **You** for things only the account holder can do (p
    - one auto-renewable subscription: product ID **`medi.unlimited.monthly`** (the code and `Config/MEDI.storekit` already use it), 1 month, $2.99 (USD), display name "MEDI Unlimited", description "Add more than 3 medicines"
    - no introductory offer, unless you decide to add a free trial later
 7. **Sandbox tester:** Users and Access → Sandbox. Create one test Apple Account for trying purchases without being charged.
-8. Choose whether to give EU trader status or leave EU storefronts out (see the decisions above).
+8. Choose whether to give EU trader status or leave EU storefronts out (see the decisions above). Also leave **China mainland** out in Pricing and Availability: selling there needs an ICP filing number, a security assessment and an AI-generated content declaration, which App Store Connect flagged on the new app page.
 9. ~~Tell Claude the new team ID and bundle ID, so the project can switch to them.~~ Done December 3, 2026: the project uses `com.emmagelman.medi` under the paid team.
 
 ## Phase 2: safety fixes (Claude, about a week)
@@ -61,6 +61,11 @@ Each fix turns one known-issue test into a real pass, so the test suite shows th
 - **#26:** doses that don't fit are spread through the day, and the medicine's page warns that they're closer than the label allows.
 - **#24:** once a dose's part of the day is over, there's no snooze. The take screen offers **Close for now** instead, so no one has to tap "I took it" just to get past it.
 - **#30:** the health profile moved to a file that iOS encrypts while the phone is locked. The setting is **Settings → Privacy → Hide medicine names**.
+  - **Finished on December 6, 2026:**
+    - **Everything is encrypted while the phone is locked.** That covers medicines, Rx numbers, label photos, dose history and the profile.
+    - **The name moved out of UserDefaults** and into the protected profile file.
+    - **There's an optional lock**, under **Settings → Privacy → Lock with Face ID**.
+    - **Taken on the alarm still works on a locked phone.** The press is kept with only the dose time, and the dose is recorded when the phone is unlocked.
 - **#5:** errors are explained in the app. Since December 2, a denied camera also shows an **Open Settings** button that goes straight to MEDI's page in the Settings app. (Checked in the simulator with the debug-only `-cameraDenied` launch option, because the simulator has no camera.)
 - **#31** was fixed too.
 

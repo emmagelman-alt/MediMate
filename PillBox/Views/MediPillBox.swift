@@ -71,7 +71,7 @@ struct MedDetailCard: View {
     let med: Medication
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
-    @AppStorage("patientName") private var patientName = ""
+    private var patientName: String { HealthProfileStore.shared.profile.name }
     @State private var confirmDelete = false
     @State private var contact: RefillRequest?
     @State private var editing: MedField?

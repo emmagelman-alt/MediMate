@@ -78,7 +78,9 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
 
     private func rescheduleNow(context: ModelContext) async {
         // Without the saved medicines, leave every alarm as it is rather than clear them.
-        guard AppModel.storeError == nil else { return }
+        guard AppModel.storeError == nil, DataProtection.isAvailable else { return }
+        // Doses confirmed on a locked iPhone are recorded first, so their reminders aren't set again.
+        DoseActions.applyPendingDoses(context: context)
         let meds: [Medication]
         let logs: [DoseLog]
         do {
@@ -367,20 +369,17 @@ final class ReminderService: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard let key = response.notification.request.content.userInfo["slotKey"] as? String else { return }
-        let action = response.actionIdentifier
-        await MainActor.run {
-            switch action {
-            case ReminderService.takenAction:
-                let context = AppModel.container.mainContext
-                if DoseActions.markTaken(slotKey: key, context: context) {
-                    Task { await ReminderService.shared.rescheduleAll(context: context) }
-                }
-            case ReminderService.snoozeAction:
-                AppRouter.shared.openTakeScreen(slotKey: key, snooze: true)
-            default:
-                // Tapping or dismissing the notification brings up the confirm screen; it can't be skipped.
-                AppRouter.shared.openTakeScreen(slotKey: key)
-            }
+        switch response.actionIdentifier {
+        case ReminderService.takenAction:
+            // "I took them" records the dose without opening MEDI or unlocking the iPhone, like the alarm's
+            // Taken button. It's awaited here: iOS can suspend MEDI as soon as this method returns, so a dose
+            // saved in a separate task might never be recorded.
+            await DoseActions.confirmOutsideApp(slotKey: key)
+        case ReminderService.snoozeAction:
+            await MainActor.run { AppRouter.shared.openTakeScreen(slotKey: key, snooze: true) }
+        default:
+            // Tapping or dismissing the notification brings up the confirm screen; it can't be skipped.
+            await MainActor.run { AppRouter.shared.openTakeScreen(slotKey: key) }
         }
     }
 }
@@ -400,11 +399,9 @@ struct TakenIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         // Confirming from the alarm also sets the next week of reminders again, so they keep going for
-        // someone who mostly confirms from the Lock Screen without opening MEDI.
-        let context = AppModel.container.mainContext
-        if DoseActions.markTaken(slotKey: slotKey, context: context) {
-            await ReminderService.shared.rescheduleAll(context: context)
-        }
+        // someone who mostly confirms from the Lock Screen without opening MEDI. On a locked iPhone the
+        // dose is recorded once it's unlocked.
+        await DoseActions.confirmOutsideApp(slotKey: slotKey)
         return .result()
     }
 }

@@ -8,6 +8,7 @@ struct PillBoxApp: App {
     init() {
         ReminderService.shared.configure()
         Subscription.shared.start()
+        DataProtection.startWatching()
         #if DEBUG
         // Fills the app with the made-up demo patient, for screenshots. Not in the App Store build.
         if ProcessInfo.processInfo.arguments.contains("-seedDemoData") {
@@ -24,7 +25,10 @@ struct PillBoxApp: App {
                 // The MEDI redesign is light only.
                 .preferredColorScheme(.light)
                 .mediTextSizeLimit()
+                // Set on the screen rather than the scene, so the saved medicines are only opened once there's
+                // something to show. The alarm's Taken button can start MEDI in the background on a locked
+                // iPhone, when they can't be opened.
+                .modelContainer(AppModel.container)
         }
-        .modelContainer(AppModel.container)
     }
 }

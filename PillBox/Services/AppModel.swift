@@ -16,6 +16,8 @@ enum AppModel {
         #else
         let inMemory = false
         #endif
+        // Encrypt the saved medicines whenever the iPhone is locked, before SwiftData opens them.
+        if !inMemory { DataProtection.protectStoredFiles() }
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory)
         do {
             return try ModelContainer(for: schema, migrationPlan: MediMigrationPlan.self, configurations: config)
@@ -107,7 +109,7 @@ enum DoseActions {
     /// the reminders stay on and the person is told, so a dose is never silently lost. Returns whether the
     /// dose is recorded.
     @discardableResult
-    static func markTaken(slotKey: String, context: ModelContext) -> Bool {
+    static func markTaken(slotKey: String, takenAt: Date = Date(), context: ModelContext) -> Bool {
         do {
             let existing = try context.fetch(FetchDescriptor<DoseLog>(predicate: #Predicate { $0.slotKey == slotKey }))
             if existing.isEmpty {
@@ -126,7 +128,7 @@ enum DoseActions {
                         }
                     }
                 }
-                context.insert(DoseLog(slotKey: slotKey, medicationIDs: ids))
+                context.insert(DoseLog(slotKey: slotKey, medicationIDs: ids, takenAt: takenAt))
                 try context.save()
             }
         } catch {
@@ -140,6 +142,39 @@ enum DoseActions {
         ReminderService.shared.cancelReminders(for: slotKey)
         AppRouter.shared.doneWithTakeScreen(slotKey: slotKey)
         return true
+    }
+
+    /// "Taken" pressed on the alarm or a notification, perhaps without opening MEDI. Records the dose and sets
+    /// the reminders again; on a locked iPhone, where the saved medicines can't be opened, the dose waits in
+    /// `PendingDoses` until it's unlocked.
+    static func confirmOutsideApp(slotKey: String) async {
+        guard DataProtection.isAvailable else {
+            queueTaken(slotKey: slotKey)
+            return
+        }
+        let context = AppModel.container.mainContext
+        if markTaken(slotKey: slotKey, context: context) {
+            await ReminderService.shared.rescheduleAll(context: context)
+        }
+    }
+
+    /// Keeps a dose confirmed on a locked iPhone, and stops its alarm and backup reminders now. None of
+    /// this opens the saved medicines.
+    static func queueTaken(slotKey: String, at date: Date = Date(), defaults: UserDefaults = .standard) {
+        PendingDoses.add(slotKey, takenAt: date, defaults: defaults)
+        SnoozeStore.set(slotKey, until: nil)
+        ReminderService.shared.cancelReminders(for: slotKey)
+        AppRouter.shared.doneWithTakeScreen(slotKey: slotKey)
+    }
+
+    /// Records the doses confirmed while the iPhone was locked, at the time Taken was pressed. A dose that
+    /// can't be saved stays waiting for the next try.
+    static func applyPendingDoses(context: ModelContext, defaults: UserDefaults = .standard) {
+        for (slotKey, takenAt) in PendingDoses.all(defaults: defaults).sorted(by: { $0.value < $1.value }) {
+            if markTaken(slotKey: slotKey, takenAt: takenAt, context: context) {
+                PendingDoses.remove(slotKey, defaults: defaults)
+            }
+        }
     }
 
     static func snooze(slotKey: String, until date: Date, context: ModelContext) {

@@ -13,15 +13,15 @@ enum DemoData {
         try? context.delete(model: Prescriber.self)
         context.saveOrReport(nil)
         UserDefaults.standard.removeObject(forKey: "snoozes")
-        UserDefaults.standard.removeObject(forKey: "patientName")
+        UserDefaults.standard.removeObject(forKey: PendingDoses.key)
         HealthProfileStore.shared.erase()
     }
 
     static func seed(into context: ModelContext) {
         wipe(context)
-        UserDefaults.standard.set("Jordan Rivera", forKey: "patientName")
         typealias Item = HealthProfile.Item
         HealthProfileStore.shared.save(HealthProfile(
+            name: "Jordan Rivera",
             birthDate: Calendar.current.date(from: DateComponents(year: 1948, month: 3, day: 4)),
             insurancePlan: "Medicare",
             insuranceDetail: "Part A and Part B",

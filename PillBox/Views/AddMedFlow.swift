@@ -862,9 +862,9 @@ enum MedSaver {
         // The label says whose bottle it is: fill in the name on the Profile tab if it's still blank.
         // (A name the person typed themselves is never replaced.)
         let patient = draft.patientName.trimmingCharacters(in: .whitespaces)
-        let saved = UserDefaults.standard.string(forKey: "patientName")?.trimmingCharacters(in: .whitespaces) ?? ""
+        let saved = HealthProfileStore.shared.profile.name.trimmingCharacters(in: .whitespaces)
         if !patient.isEmpty, saved.isEmpty {
-            UserDefaults.standard.set(patient, forKey: "patientName")
+            HealthProfileStore.shared.setName(patient)
         }
 
         guard context.saveOrReport("MEDI couldn't save this medicine. Try adding it again.") else { return nil }

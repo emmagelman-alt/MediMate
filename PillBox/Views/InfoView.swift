@@ -8,12 +8,12 @@ struct InfoView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Medication.name) private var meds: [Medication]
     @Query(sort: \Prescriber.name) private var prescribers: [Prescriber]
-    @AppStorage("patientName") private var patientName = ""
     @State private var editing = false
     @State private var selectedMed: Medication?
     @State private var contact: RefillRequest?
 
     private var profile: HealthProfile { HealthProfileStore.shared.profile }
+    private var patientName: String { profile.name }
 
     var body: some View {
         @Bindable var router = router
@@ -392,7 +392,6 @@ struct InitialsCircle: View {
 /// Edits everything on the Profile tab that isn't a medication or a provider.
 struct ProfileEditView: View {
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("patientName") private var patientName = ""
     @State private var name = ""
     @State private var draft = HealthProfile()
     @State private var loaded = false
@@ -430,8 +429,8 @@ struct ProfileEditView: View {
         }
         .onAppear {
             guard !loaded else { return }
-            name = patientName
             draft = HealthProfileStore.shared.profile
+            name = draft.name
             loaded = true
         }
     }
@@ -475,6 +474,7 @@ struct ProfileEditView: View {
             .filter { !$0.title.isEmpty }
         }
         var p = draft
+        p.name = clean(name)
         p.insurancePlan = clean(p.insurancePlan)
         p.insuranceDetail = clean(p.insuranceDetail)
         p.memberID = clean(p.memberID)
@@ -482,7 +482,6 @@ struct ProfileEditView: View {
         p.allergies = clean(p.allergies)
         p.pastMeds = clean(p.pastMeds)
         HealthProfileStore.shared.save(p)
-        patientName = clean(name)
         dismiss()
     }
 }

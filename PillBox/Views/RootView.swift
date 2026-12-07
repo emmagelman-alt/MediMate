@@ -71,10 +71,21 @@ struct RootView: View {
         // A dose alarm that starts ringing while MEDI is open covers the screen straight away.
         .task { await ReminderService.shared.watchRingingAlarms() }
         .onReceive(Timer.publish(every: 20, on: .main, in: .common).autoconnect()) { _ in checkForDueDose() }
+        .task { await AppLock.shared.appBecameActive() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
+            switch phase {
+            case .active:
+                // Doses confirmed on the Lock Screen are recorded before checking what's due.
+                DoseActions.applyPendingDoses(context: context)
                 checkForDueDose()
                 Task { await ReminderService.shared.rescheduleAll(context: context) }
+                Task { await AppLock.shared.appBecameActive() }
+            case .background:
+                AppLock.shared.appWentToBackground()
+                // Label photos added since MEDI opened get the same protection before the iPhone locks.
+                DataProtection.protectStoredFiles()
+            default:
+                break
             }
         }
         // "Scan a new label" buttons elsewhere in the app open the + tab.
@@ -100,6 +111,9 @@ struct RootView: View {
     /// If a dose is due while the app is open, cover the screen until it's confirmed or snoozed.
     private func checkForDueDose() {
         guard router.activeSlotKey == nil, AppModel.launchScreen == nil else { return }
+        // Read the doses again rather than use `logs`, which updates a moment later: a dose confirmed on the
+        // Lock Screen may have been recorded just now.
+        let logs = (try? context.fetch(FetchDescriptor<DoseLog>())) ?? self.logs
         // An alarm that was stopped (perhaps on the Lock Screen, without opening the app) comes back first.
         // This also catches test reminders, which aren't at a regular dose time.
         if let key = AppRouter.awaitingSlotKey {

@@ -192,7 +192,7 @@ struct RefillComposer: UIViewControllerRepresentable {
 struct PrescriberMessageView: View {
     let message: PrescriberMessage
     @Query private var meds: [Medication]
-    @AppStorage("patientName") private var patientName = ""
+    private var patientName: String { HealthProfileStore.shared.profile.name }
     @State private var text = ""
     @State private var sending: RefillRequest?
 
