@@ -49,6 +49,7 @@ Each step says who does it: **You** for things only the account holder can do (p
    - a subscription group named "MEDI Unlimited"
    - one auto-renewable subscription: product ID **`medi.unlimited.monthly`** (the code and `Config/MEDI.storekit` already use it), 1 month, $2.99 (USD), display name "MEDI Unlimited", description "Add more than 3 medicines"
    - no introductory offer, unless you decide to add a free trial later
+   - **Done December 6, 2026**, with the review screenshot (`design/app-store-screenshots/subscription-review.png`) under Review Information. Apple reviews it with the first app version, so it's added to version 1.0 when that's submitted.
 7. **Sandbox tester:** Users and Access → Sandbox. Create one test Apple Account for trying purchases without being charged.
 8. Choose whether to give EU trader status or leave EU storefronts out (see the decisions above). Also leave **China mainland** out in Pricing and Availability: selling there needs an ICP filing number, a security assessment and an AI-generated content declaration, which App Store Connect flagged on the new app page.
 9. ~~Tell Claude the new team ID and bundle ID, so the project can switch to them.~~ Done December 3, 2026: the project uses `com.emmagelman.medi` under the paid team.
@@ -130,7 +131,7 @@ Still to check on a real iPhone: that AlarmKit accepts a full week of alarms (ab
 - [x] **A StoreKit configuration file** (`Config/MEDI.storekit`) with the same product. The PillBox scheme is set to use it when run from Xcode, so purchases, renewals, cancellations and refunds can be tried in the simulator with no account (Xcode → Debug → StoreKit → Manage Transactions). Still to confirm in Xcode: Product → Scheme → Edit Scheme → Run → Options shows `MEDI.storekit`.
 - [x] **Tests** for the limit (`SubscriptionTests`), and for buying, expiring and refunding through the StoreKit test file.
 - [ ] **Run the two StoreKit tests from Xcode** (Product → Test). Since iOS 26.5 the simulator won't load a StoreKit test file when tests run from Terminal with `xcodebuild` ([Apple forums](https://developer.apple.com/forums/thread/826971)), so there they skip instead of failing.
-- [ ] **A review screenshot of the paywall** for the App Store Connect product from Phase 1. Until that product exists, the paywall shows "Subscription Unavailable" outside Xcode.
+- [x] **A review screenshot of the paywall** for the App Store Connect product from Phase 1. Added December 6, 2026.
 - [x] **The privacy policy page** the paywall links to (`medi/privacy.html`, Phase 3) is live.
 
 ## Phase 4: testing
@@ -192,7 +193,7 @@ Still to check on a real iPhone: that AlarmKit accepts a full week of alarms (ab
 - [ ] Ask to Buy on a child account
 
 ### 4c. TestFlight beta (You, about 2 weeks)
-1. In Xcode: **Product → Archive → Distribute App → App Store Connect → Upload**. The build appears in TestFlight after processing.
+1. In Xcode: **Product → Archive → Distribute App → App Store Connect → Upload**. The build appears in TestFlight after processing. **First build uploaded December 23, 2026:** version 1.0 (1), from commit `0dbabff`. The next upload needs build number 2.
 2. **Internal testers:** up to 100 people added to your App Store Connect team. There's no review.
 3. **External testers:** up to 10,000, invited by email or public link. The first build goes through a short Beta App Review.
 4. **Who to recruit:** 5–15 people who take daily medicine, including at least two older adults. Ask them to use it for real for two weeks and send feedback from inside TestFlight. Crashes appear in Xcode → Window → Organizer.

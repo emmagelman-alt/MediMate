@@ -1,6 +1,6 @@
 # Prompt Log: MEDI (PillBox)
 
-MEDI is an iPhone app that reads a prescription label with the camera and rings like an alarm until each dose is taken. We built it at DU Hacksgiving on November 21–22, 2026. We then kept working on it until December 3, 2026, to get it ready for the App Store.
+MEDI is an iPhone app that reads a prescription label with the camera and rings like an alarm until each dose is taken. We built it at DU Hacksgiving on November 21–22, 2026. We then kept working on it until December 23, 2026, to get it ready for the App Store.
 
 - **What this file is:** the prompts we sent the AI tools, in order, copied word for word from the session records. Typos are left as typed.
 - **Times:** Eastern Time.
@@ -25,7 +25,7 @@ MEDI is an iPhone app that reads a prescription label with the camera and rings 
 
 | Tool | Model | What we used it for |
 |---|---|---|
-| **Claude Code**, in the Claude desktop app | **Claude Opus 5.5** (`claude-opus-5-5`). Every reply in the Claude Code sessions, Nov 21 – Dec 3, came from this model. | Planning and writing the app, running builds and tests, installing it on the iPhone, moving screens to and from Figma, and writing the docs, including this log. |
+| **Claude Code**, in the Claude desktop app | **Claude Opus 5.5** (`claude-opus-5-5`). Every reply in the Claude Code sessions, Nov 21 – Dec 6, came from this model. The replies on Dec 23 came from **Claude Opus 5.6** (`claude-opus-5-6`). | Planning and writing the app, running builds and tests, installing it on the iPhone, moving screens to and from Figma, and writing the docs, including this log. |
 | **Codex** desktop app | **GPT-5.6 Sol** (`gpt-5.6-sol`), high reasoning effort | A second opinion. It reviewed the code against `SPEC.md` (Nov 22), then wrote a regression test suite from that review (Nov 23–24). Codex's built-in approval reviewer (`codex-auto-review`) checked some of its commands automatically. We sent that reviewer no prompts. |
 
 On Nov 30 two Claude Code sessions ran at the same time: one checked Codex's tests (Phase I) while the other started the App Store work (Phase J).
@@ -305,7 +305,7 @@ We looked through the screens in the Figma flow file and redesigned the tab bar 
 | 10:52 PM | > It's there now | The paid account kept the same team ID (`376TUUJ2PM`), so only the bundle IDs changed: `com.emmagelman.PillBox` became `com.emmagelman.medi`, with `mediTests` and `mediUITests` for the tests. The log names, screenshot script, README and App Store plan were changed to match. A signed Release build worked, and the unit tests passed (44 passed, 0 failed, 4 expected failures, 2 skipped). Apple signed the build with a profile that covers any app ID, which showed that `com.emmagelman.medi` still had to be registered on Apple's developer site. |
 | 11:00 PM | > Commit and push | `6518d13` "Move MEDI to the paid developer team". |
 
-### Phase N: App Store Connect, interview prep and privacy fixes (Dec 3–6)
+### Phase N: App Store Connect, interview prep, privacy fixes and the first TestFlight build (Dec 3–23)
 
 | Time | Prompt | What it led to |
 |---|---|---|
@@ -322,7 +322,13 @@ We looked through the screens in the Figma flow file and redesigned the tab bar 
 | 9:09 PM | > give me the file png for the medi app icon | The agent sent the 1024 × 1024 app icon from the asset catalog. No files changed. |
 | 9:15 PM | > do i ask for subrctipion review | No. Apple reviews an app's first subscription together with the first app version, so it goes in with the build. It still needs a screenshot in its Review Information, and the agent offered to make one. |
 | 9:16 PM | > Yes, make it | `design/app-store-screenshots/subscription-review.png`: the MEDI Unlimited paywall at $2.99/month, from the simulator with the demo patient and the test StoreKit file. |
-| 9:26 PM | > Commit and push | This commit, "Add the subscription review screenshot". |
+| 9:26 PM | > Yes, commit and push | `0dbabff` "Add the subscription review screenshot". |
+| 9:28 PM | > where is the scvrrenshot | The agent gave the file's path and sent it again. |
+| 9:28 PM | > added it | We had added the screenshot to the subscription in App Store Connect. `APP_STORE_PLAN.md` step 6 now says the subscription is set up. |
+| 9:46 PM | > how do i do the first step. | Steps for applying to Apple's Small Business Program. No files changed. |
+| Dec 23, 9:46 PM | > givr me a progress upadte on how far we are from launch | The code for 1.0 was done, but no build had been uploaded, and testing on real iPhones and the beta hadn't started. The agent's estimate was mid to late January. |
+| 10:37 PM | > Yes, upload it | The agent archived version 1.0 (1) from `0dbabff`, checked the build, and uploaded it to App Store Connect. The first upload froze before the app was sent, so the agent stopped it and tried again. The second one was accepted with no errors. |
+| 11:01 PM | > Yes, commit and push | This commit, "Record the first TestFlight upload". |
 
 ## 5. Prompts about React Native and Expo
 
@@ -351,7 +357,7 @@ Other prompts where we asked the AI to explain something were about the native s
 
 **In short:** the AI wrote all of the app's code. We wrote the spec, designed the screens, made the decisions and tested on a real phone. No Swift file was edited by hand.
 
-**How we know:** commits made through Claude Code end with a `Co-Authored-By: Claude Opus 5.5` line. Codex's commit and the ones we made on GitHub's website don't have it. The Claude Code and Codex session records show which tool made each change.
+**How we know:** commits made through Claude Code end with a `Co-Authored-By: Claude Opus 5.5` line (5.6 from Dec 23). Codex's commit and the ones we made on GitHub's website don't have it. The Claude Code and Codex session records show which tool made each change.
 
 | Part of the project | Written by | Commits |
 |---|---|---|
